@@ -154,6 +154,30 @@ def _handle_info(config: CameraConfig, show_passwords: bool) -> int:
     return 0
 
 
+def _handle_light(ptz: PTZService, action: str, light_type: str) -> int:
+    """Handle the 'light' CLI command."""
+    state = action.lower() == "on"
+    ok = ptz.set_light(state=state, light_type=light_type)
+    action_desc = "ENCENDIDO" if state else "APAGADO"
+    if ok:
+        print(f"[OK] Flash / Luz de la cámara ({light_type}) {action_desc} exitosamente.")
+        return 0
+    else:
+        print(f"[ERROR] No se pudo cambiar el estado de la luz a {action_desc}.", file=sys.stderr)
+        return 1
+
+
+def _handle_aux(ptz: PTZService, aux_command: str) -> int:
+    """Handle raw 'aux' command."""
+    ok = ptz.send_auxiliary(aux_command)
+    if ok:
+        print(f"[OK] Comando auxiliar '{aux_command}' enviado con éxito.")
+        return 0
+    else:
+        print(f"[ERROR] Falló el envío del comando auxiliar '{aux_command}'.", file=sys.stderr)
+        return 1
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Main CLI entry point."""
     parser = build_cli_parser()
@@ -187,9 +211,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _handle_status(ptz, config)
     elif args.command == "info":
         return _handle_info(config, args.show_passwords)
+    elif args.command == "light":
+        return _handle_light(ptz, args.action, args.light_type)
+    elif args.command == "aux":
+        return _handle_aux(ptz, args.aux_command)
     else:
         parser.print_help()
         return 0
+
 
 
 if __name__ == "__main__":

@@ -79,4 +79,34 @@ def build_cli_parser() -> argparse.ArgumentParser:
         help="Mostrar las credenciales y la URL RTSP en texto plano.",
     )
 
+    # 6. light
+    light_parser = subparsers.add_parser(
+        "light",
+        help="Encender o apagar el flash / luz de la cámara.",
+    )
+    light_parser.add_argument(
+        "action",
+        choices=["on", "off"],
+        help="Acción: on (encender) u off (apagar).",
+    )
+    light_parser.add_argument(
+        "--type",
+        "-t",
+        dest="light_type",
+        choices=["all", "white", "ir"],
+        default="all",
+        help="Tipo de iluminación: all (ambas), white (foco/flash blanco), ir (infrarrojo). Por defecto: all.",
+    )
+
+    # 7. aux
+    aux_parser = subparsers.add_parser(
+        "aux",
+        help="Enviar un comando auxiliar ONVIF directo (ej: tt:Irlamp|On).",
+    )
+    aux_parser.add_argument(
+        "aux_command",
+        help="Comando ONVIF auxiliar en texto plano.",
+    )
+
     return parser
+

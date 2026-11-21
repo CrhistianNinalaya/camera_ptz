@@ -380,3 +380,51 @@ def test_get_char_arrow_sequence(mock_select, mock_read, mock_setraw, mock_tcset
     assert ch == "\x1b[A"
     mock_setraw.assert_called_once_with(0)
     mock_tcsetattr.assert_called_once()
+
+
+@patch("main.load_config")
+@patch("main.PTZService")
+def test_main_light_command_dispatch(mock_ptz_cls, mock_load, capsys):
+    """Test 'light on' and 'light off' CLI dispatch."""
+    mock_service = MagicMock()
+    mock_service.set_light.return_value = True
+    mock_ptz_cls.return_value = mock_service
+
+    code = main(["light", "on", "--type", "white"])
+    assert code == 0
+    mock_service.set_light.assert_called_once_with(state=True, light_type="white")
+
+    mock_service.set_light.reset_mock()
+    code = main(["light", "off"])
+    assert code == 0
+    mock_service.set_light.assert_called_once_with(state=False, light_type="all")
+
+
+@patch("main.load_config")
+@patch("main.PTZService")
+def test_main_aux_command_dispatch(mock_ptz_cls, mock_load, capsys):
+    """Test 'aux <command>' CLI dispatch."""
+    mock_service = MagicMock()
+    mock_service.send_auxiliary.return_value = True
+    mock_ptz_cls.return_value = mock_service
+
+    code = main(["aux", "tt:Irlamp|On"])
+    assert code == 0
+    mock_service.send_auxiliary.assert_called_once_with("tt:Irlamp|On")
+
+
+def test_interactive_light_toggle():
+    """Test 'f' key toggles light in interactive CLI."""
+    mock_service = MagicMock()
+    mock_service.set_light.return_value = True
+
+    keys = iter(["f", "f", "q"])
+    run_interactive_cli(mock_service, get_key_fn=lambda: next(keys))
+
+    # Should have called set_light(state=True) then set_light(state=False)
+    assert mock_service.set_light.call_count == 2
+    mock_service.set_light.assert_has_calls([
+        call(state=True, light_type="all"),
+        call(state=False, light_type="all"),
+    ])
+

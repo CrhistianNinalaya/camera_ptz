@@ -28,8 +28,10 @@ def print_banner(current_mode: SpeedMode) -> None:
     print("   [A] o [←] Flecha Izquierda : Mover IZQUIERDA")
     print("   [D] o [→] Flecha Derecha   : Mover DERECHA")
     print("   [Espacio]                  : Detener motor (STOP)")
+    print("   [F] o [f]                  : Alternar Flash / Luz (ON / OFF)")
     print("   [Q] o [Ctrl+C]             : Salir")
     print("=" * 65)
+
     print(f" Modo actual: [{current_mode.value.upper()}] | Presiona una tecla para operar...")
     print()
 
@@ -75,6 +77,7 @@ def run_interactive_cli(
             old_settings = None
 
     current_speed = SpeedMode.GENTLE
+    light_state = False
     print_banner(current_speed)
 
     UP_KEYS = ("w", "W", "\x1b[A", "\x1bOA")
@@ -104,7 +107,14 @@ def run_interactive_cli(
             elif key == "3":
                 current_speed = SpeedMode.FAST
                 print(f"\r[MODO] Velocidad cambiada a FAST (0.75x)                               ", flush=True)
+            elif key in ("f", "F"):
+                light_state = not light_state
+                ok = service.set_light(state=light_state, light_type="all")
+                status = "OK" if ok else "ERROR"
+                desc = "ENCENDIDO" if light_state else "APAGADO"
+                print(f"\r[{status}] Flash / Luz de la cámara: {desc}                              ", flush=True)
             elif key in UP_KEYS:
+
                 print(f"\r↑ Moviendo ARRIBA [{current_speed.value.upper()}]...", end="", flush=True)
                 ok = service.move_step(Direction.UP, current_speed)
                 status = "OK" if ok else "ERROR"

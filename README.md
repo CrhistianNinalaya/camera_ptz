@@ -167,6 +167,27 @@ Envía la orden inmediata de parada:
 python main.py stop
 ```
 
+### 6. Controlar el Flash / Luces LED (`light`)
+Enciende o apaga el flash / reflector LED o la luz infrarroja de la cámara:
+```bash
+# Encender todas las luces / reflector blanco
+python main.py light on
+
+# Apagar el flash / luces
+python main.py light off
+
+# Controlar específicamente luz blanca (reflector) o infrarroja (IR)
+python main.py light on --type white
+python main.py light off --type ir
+```
+
+### 7. Comandos Auxiliares ONVIF (`aux`)
+Envía comandos auxiliares directos declarados por el firmware de la cámara:
+```bash
+python main.py aux "tt:Wlamp|On"
+python main.py aux "tt:Irlamp|Off"
+```
+
 ---
 
 ## 🎮 Modo Interactivo en Tiempo Real
@@ -188,6 +209,7 @@ python main.py interactive
 | **`1`** | Modo **GENTLE** (0.15x) | Micro-movimientos muy suaves (vel=0.15, dur=0.4s) |
 | **`2`** | Modo **NORMAL** (0.35x) | Movimiento estándar (vel=0.35, dur=0.8s) |
 | **`3`** | Modo **FAST** (0.75x) | Desplazamientos rápidos (vel=0.75, dur=1.5s) |
+| **`F`** | **Flash / Luz** | Alterna (toggle) encendido / apagado del flash en vivo |
 | **`Espacio`** | **STOP** | Detiene de inmediato cualquier movimiento |
 | **`Q`** o **`Ctrl+C`** | Salir | Restaura de forma segura el modo de la terminal |
 

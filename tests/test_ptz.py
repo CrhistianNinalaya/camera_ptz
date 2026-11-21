@@ -279,3 +279,42 @@ def test_onvif_error_handling(ptz_service: PTZService, mock_client: MagicMock):
     status = ptz_service.get_status()
     assert status["pan_tilt_status"] == "UNKNOWN"
     assert "Network unreachable" in status["raw_xml"]
+
+
+def test_send_auxiliary_command(ptz_service: PTZService, mock_client: MagicMock):
+    """Verify SendAuxiliaryCommand payload structure and token."""
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_client.send_soap.return_value = mock_resp
+
+    success = ptz_service.send_auxiliary("tt:Irlamp|On")
+    assert success is True
+    assert mock_client.send_soap.call_count == 1
+    call_kwargs = mock_client.send_soap.call_args.kwargs
+    body = call_kwargs.get("body_xml") or mock_client.send_soap.call_args.args[1]
+    assert "<tptz:SendAuxiliaryCommand>" in body
+    assert "<tptz:AuxiliaryData>tt:Irlamp|On</tptz:AuxiliaryData>" in body
+    assert f"<tptz:ProfileToken>{ptz_service.config.ptz_profile_token}</tptz:ProfileToken>" in body
+
+
+def test_set_light_modes(ptz_service: PTZService, mock_client: MagicMock):
+    """Verify set_light sends correct commands for white, ir, and all."""
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_client.send_soap.return_value = mock_resp
+
+    # White light ON
+    assert ptz_service.set_light(state=True, light_type="white") is True
+    body = mock_client.send_soap.call_args.kwargs.get("body_xml")
+    assert "<tptz:AuxiliaryData>tt:Wlamp|On</tptz:AuxiliaryData>" in body
+
+    # IR light OFF
+    assert ptz_service.set_light(state=False, light_type="ir") is True
+    body = mock_client.send_soap.call_args.kwargs.get("body_xml")
+    assert "<tptz:AuxiliaryData>tt:Irlamp|Off</tptz:AuxiliaryData>" in body
+
+    # All lights ON (sends both Wlamp and Irlamp)
+    mock_client.send_soap.reset_mock()
+    assert ptz_service.set_light(state=True, light_type="all") is True
+    assert mock_client.send_soap.call_count == 2
+

@@ -8,6 +8,10 @@ import xml.etree.ElementTree as ET
 from src.config import CameraConfig
 from src.onvif import OnvifClient, OnvifError
 from src.ptz.constants import (
+    AUX_IRLAMP_OFF,
+    AUX_IRLAMP_ON,
+    AUX_WLAMP_OFF,
+    AUX_WLAMP_ON,
     DIRECTION_VECTORS,
     DURATION_PRESETS,
     ONVIF_TIMEOUT_XML,
@@ -15,6 +19,7 @@ from src.ptz.constants import (
     Direction,
     SpeedMode,
 )
+
 
 logger = logging.getLogger(__name__)
 
@@ -206,3 +211,54 @@ class PTZService:
             "pan_tilt_status": status,
             "raw_xml": xml_text,
         }
+
+    def send_auxiliary(self, command: str) -> bool:
+        """Send SendAuxiliaryCommand to camera (e.g. to toggle IR or white lights).
+
+        Args:
+            command: Auxiliary string, e.g. 'tt:Irlamp|On', 'tt:Irlamp|Off', 'tt:Wlamp|On', 'tt:Wlamp|Off'.
+
+        Returns:
+            True on HTTP 200, False on error.
+        """
+        body = (
+            f"<tptz:SendAuxiliaryCommand>\n"
+            f"  <tptz:ProfileToken>{self.config.ptz_profile_token}</tptz:ProfileToken>\n"
+            f"  <tptz:AuxiliaryData>{command.strip()}</tptz:AuxiliaryData>\n"
+            f"</tptz:SendAuxiliaryCommand>"
+        )
+        try:
+            resp = self.client.send_soap(self.config.ptz_endpoint, body_xml=body)
+            if resp.status_code == 200:
+                return True
+            logger.error("SendAuxiliaryCommand failed with status %d: %s", resp.status_code, resp.text)
+            return False
+        except OnvifError as exc:
+            logger.error("ONVIF error sending SendAuxiliaryCommand: %s", exc)
+            return False
+        except Exception as exc:
+            logger.error("Unexpected error sending SendAuxiliaryCommand: %s", exc)
+            return False
+
+    def set_light(self, state: bool, light_type: str = "all") -> bool:
+        """Turn camera flash/light on or off.
+
+        Args:
+            state: True to turn on, False to turn off.
+            light_type: 'white' for white LED/flash, 'ir' for infrared, 'all' for both.
+
+        Returns:
+            True if command succeeded.
+        """
+        mode = light_type.strip().lower()
+        if mode == "white":
+            cmd = AUX_WLAMP_ON if state else AUX_WLAMP_OFF
+            return self.send_auxiliary(cmd)
+        elif mode == "ir":
+            cmd = AUX_IRLAMP_ON if state else AUX_IRLAMP_OFF
+            return self.send_auxiliary(cmd)
+        else:
+            success_w = self.send_auxiliary(AUX_WLAMP_ON if state else AUX_WLAMP_OFF)
+            success_ir = self.send_auxiliary(AUX_IRLAMP_ON if state else AUX_IRLAMP_OFF)
+            return success_w or success_ir
+

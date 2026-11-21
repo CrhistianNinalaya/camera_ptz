@@ -41,3 +41,12 @@ DIRECTION_VECTORS: dict[Direction, tuple[float, float]] = {
 
 # MANDATORY: Camera firmware ignores timeouts < 3.6 seconds!
 ONVIF_TIMEOUT_XML = "PT4S"
+
+# Auxiliary commands for camera illumination (IR lamp, White light/flash)
+AUX_IRLAMP_ON = "tt:Irlamp|On"
+AUX_IRLAMP_OFF = "tt:Irlamp|Off"
+AUX_WLAMP_ON = "tt:Wlamp|On"
+AUX_WLAMP_OFF = "tt:Wlamp|Off"
+AUX_LIGHT_ON = "tt:Light|On"
+AUX_LIGHT_OFF = "tt:Light|Off"
+
