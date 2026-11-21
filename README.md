@@ -234,6 +234,13 @@ Las suites cubren:
 
 ---
 
+## 🔍 Auditoría del Hardware y Roadmap
+
+Para un análisis exhaustivo del hardware de la cámara (Jooan JA-A1A / SoC Novatek), codecs RTSP, detección de movimiento ONVIF, comportamiento del sensor crepuscular y roadmap de nuevas features, consulta el documento:
+- 📖 [**FINDINGS.md**](file:///home/crhis/.gemini/antigravity/scratch/camera_ptz/FINDINGS.md)
+
+---
+
 ## 📄 Licencia
 
 Código desarrollado para el control de dispositivos ONVIF PTZ de código abierto.
