@@ -160,7 +160,13 @@ def _handle_light(ptz: PTZService, action: str, light_type: str) -> int:
     ok = ptz.set_light(state=state, light_type=light_type)
     action_desc = "ENCENDIDO" if state else "APAGADO"
     if ok:
-        print(f"[OK] Flash / Luz de la cámara ({light_type}) {action_desc} exitosamente.")
+        print(f"[OK] Orden de luz ({light_type}) enviada a la cámara: {action_desc}.")
+        if not getattr(ptz, "last_auxiliary_confirmed", True):
+            print("  ⚠️  NOTA DE HARDWARE (Cámara Jooan/NVT):")
+            print("      La cámara devolvió una respuesta vacía (<AuxiliaryResponse/>).")
+            print("      En este modelo, el encendido físico de los LEDs está controlado por")
+            print("      la fotorresistencia frontal (sensor LDR) y bloqueado en habitaciones con luz.")
+            print("      Para verificar los LEDs físicos (infrarrojos), cubre el frontal durante 3 segundos.")
         return 0
     else:
         print(f"[ERROR] No se pudo cambiar el estado de la luz a {action_desc}.", file=sys.stderr)
@@ -171,7 +177,10 @@ def _handle_aux(ptz: PTZService, aux_command: str) -> int:
     """Handle raw 'aux' command."""
     ok = ptz.send_auxiliary(aux_command)
     if ok:
-        print(f"[OK] Comando auxiliar '{aux_command}' enviado con éxito.")
+        print(f"[OK] Comando auxiliar '{aux_command}' enviado.")
+        if not getattr(ptz, "last_auxiliary_confirmed", True):
+            print("  ⚠️  ADVERTENCIA: La cámara devolvió una respuesta vacía (<AuxiliaryResponse/>).")
+            print("      Es posible que el firmware no tenga conectado este comando al hardware.")
         return 0
     else:
         print(f"[ERROR] Falló el envío del comando auxiliar '{aux_command}'.", file=sys.stderr)

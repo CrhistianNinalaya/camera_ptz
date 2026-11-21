@@ -28,7 +28,7 @@ def print_banner(current_mode: SpeedMode) -> None:
     print("   [A] o [←] Flecha Izquierda : Mover IZQUIERDA")
     print("   [D] o [→] Flecha Derecha   : Mover DERECHA")
     print("   [Espacio]                  : Detener motor (STOP)")
-    print("   [F] o [f]                  : Alternar Flash / Luz (ON / OFF)")
+    print("   [F] o [f]                  : Alternar Flash / Luz (ON/OFF; sujeto a sensor LDR)")
     print("   [Q] o [Ctrl+C]             : Salir")
     print("=" * 65)
 
@@ -112,7 +112,10 @@ def run_interactive_cli(
                 ok = service.set_light(state=light_state, light_type="all")
                 status = "OK" if ok else "ERROR"
                 desc = "ENCENDIDO" if light_state else "APAGADO"
-                print(f"\r[{status}] Flash / Luz de la cámara: {desc}                              ", flush=True)
+                msg = f"\r[{status}] Orden de luz: {desc}"
+                if not getattr(service, "last_auxiliary_confirmed", True):
+                    msg += " (⚠️ hardware gobernado por sensor LDR)"
+                print(f"{msg:<80}", flush=True)
             elif key in UP_KEYS:
 
                 print(f"\r↑ Moviendo ARRIBA [{current_speed.value.upper()}]...", end="", flush=True)

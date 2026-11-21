@@ -318,3 +318,22 @@ def test_set_light_modes(ptz_service: PTZService, mock_client: MagicMock):
     assert ptz_service.set_light(state=True, light_type="all") is True
     assert mock_client.send_soap.call_count == 2
 
+
+def test_auxiliary_response_stub_detection(ptz_service: PTZService, mock_client: MagicMock):
+    """Verify that empty AuxiliaryResponse stubs set last_auxiliary_confirmed to False."""
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.text = "<tptz:SendAuxiliaryCommandResponse><tptz:AuxiliaryResponse></tptz:AuxiliaryResponse></tptz:SendAuxiliaryCommandResponse>"
+    mock_client.send_soap.return_value = mock_resp
+
+    success = ptz_service.send_auxiliary("tt:Wlamp|On")
+    assert success is True
+    assert ptz_service.last_auxiliary_confirmed is False
+
+    # Populated response sets it back to True
+    mock_resp.text = "<tptz:SendAuxiliaryCommandResponse><tptz:AuxiliaryResponse>tt:Wlamp|On</tptz:AuxiliaryResponse></tptz:SendAuxiliaryCommandResponse>"
+    success = ptz_service.send_auxiliary("tt:Wlamp|On")
+    assert success is True
+    assert ptz_service.last_auxiliary_confirmed is True
+
+

@@ -30,6 +30,7 @@ class PTZService:
     def __init__(self, client: OnvifClient, config: CameraConfig) -> None:
         self.client = client
         self.config = config
+        self.last_auxiliary_confirmed: bool = True
 
     def _resolve_direction(self, direction: Direction | str) -> Direction:
         """Resolve a direction parameter to a Direction enum member."""
@@ -230,6 +231,21 @@ class PTZService:
         try:
             resp = self.client.send_soap(self.config.ptz_endpoint, body_xml=body)
             if resp.status_code == 200:
+                resp_text = resp.text if hasattr(resp, "text") and resp.text else ""
+                has_empty_response = (
+                    "<tptz:AuxiliaryResponse></tptz:AuxiliaryResponse>" in resp_text
+                    or "<AuxiliaryResponse></AuxiliaryResponse>" in resp_text
+                    or "<tptz:AuxiliaryResponse/>" in resp_text
+                    or "<AuxiliaryResponse/>" in resp_text
+                )
+                self.last_auxiliary_confirmed = not has_empty_response
+                if has_empty_response:
+                    logger.warning(
+                        "Camera returned an empty AuxiliaryResponse stub: hardware LED is not controlled via ONVIF "
+                        "or is locked by the ambient light sensor (LDR)."
+                    )
+                else:
+                    self.last_auxiliary_confirmed = True
                 return True
             logger.error("SendAuxiliaryCommand failed with status %d: %s", resp.status_code, resp.text)
             return False
