@@ -1,0 +1,19 @@
+{
+  "name": "camera-ptz-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.26.0",
+  "scripts": {
+    "dev": "nx run-many -t serve --parallel=2",
+    "serve": "nx run-many -t serve --parallel=2",
+    "build": "nx run-many -t build",
+    "test": "nx run-many -t test",
+    "test:python": "cd tools/python_cli && venv/bin/pytest tests/",
+    "python:cli": "cd tools/python_cli && venv/bin/python3 main.py"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "nx": "24.0.6",
+    "typescript": "7.0.2"
+  }
+}
