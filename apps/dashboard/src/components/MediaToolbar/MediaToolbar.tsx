@@ -1,0 +1,154 @@
+import React, { useState, useRef } from 'react';
+import { StreamChannel } from '@camera/shared';
+import styles from './MediaToolbar.module.css';
+
+interface MediaToolbarProps {
+  currentChannel: StreamChannel;
+  onChannelChange: (channel: StreamChannel) => void;
+  onSendAuxiliary: (cmd: string) => Promise<{ confirmed?: boolean; hardwareNote?: string }>;
+}
+
+export const MediaToolbar: React.FC<MediaToolbarProps> = ({ currentChannel, onChannelChange, onSendAuxiliary }) => {
+  const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
+  const [audioVolume, setAudioVolume] = useState<number>(0.8);
+  const [isCapturing, setIsCapturing] = useState<boolean>(false);
+  const [lightActive, setLightActive] = useState<boolean>(false);
+  const [auxNotice, setAuxNotice] = useState<string | null>(null);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const toggleAudio = () => {
+    if (!audioRef.current) return;
+
+    if (audioPlaying) {
+      audioRef.current.pause();
+      audioRef.current.src = '';
+      setAudioPlaying(false);
+    } else {
+      audioRef.current.src = `/api/audio?channel=${currentChannel}&_t=${Date.now()}`;
+      audioRef.current.volume = audioVolume;
+      audioRef.current.play().catch(console.error);
+      setAudioPlaying(true);
+    }
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = parseFloat(e.target.value);
+    setAudioVolume(val);
+    if (audioRef.current) {
+      audioRef.current.volume = val;
+    }
+  };
+
+  const handleSnapshot = async () => {
+    try {
+      setIsCapturing(true);
+      const res = await fetch(`/api/snapshot?channel=${currentChannel}`);
+      if (!res.ok) throw new Error('Error al capturar');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cctv_snapshot_${currentChannel}_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error snapshot:', err);
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
+  const handleToggleLight = async () => {
+    const nextState = !lightActive;
+    const cmd = nextState ? 'light:on' : 'light:off';
+    try {
+      const res = await onSendAuxiliary(cmd);
+      setLightActive(nextState);
+      if (res.hardwareNote) {
+        setAuxNotice(res.hardwareNote);
+        setTimeout(() => setAuxNotice(null), 6000);
+      }
+    } catch (err) {
+      console.error('Error luz auxiliar:', err);
+    }
+  };
+
+  return (
+    <div className={styles.toolbar}>
+      {/* Hidden native audio element */}
+      <audio ref={audioRef} preload="none" />
+
+      {/* Stream Channel Switcher */}
+      <div className={styles.group}>
+        <span className={styles.label}>Flujo RTSP:</span>
+        <div className={styles.channelToggle}>
+          <button
+            className={`${styles.toggleBtn} ${currentChannel === 'main' ? styles.activeToggle : ''}`}
+            onClick={() => onChannelChange('main')}
+          >
+            🎬 2K Principal
+          </button>
+          <button
+            className={`${styles.toggleBtn} ${currentChannel === 'sub' ? styles.activeToggle : ''}`}
+            onClick={() => onChannelChange('sub')}
+          >
+            ⚡ 360p Fluido
+          </button>
+        </div>
+      </div>
+
+      {/* Live Audio Controls */}
+      <div className={styles.group}>
+        <span className={styles.label}>Micrófono:</span>
+        <button
+          className={`${styles.actionBtn} ${audioPlaying ? styles.activeActionBtn : ''}`}
+          onClick={toggleAudio}
+          title={audioPlaying ? 'Silenciar micrófono' : 'Escuchar audio en vivo'}
+        >
+          {audioPlaying ? '🔊 Audio Activo' : '🔇 Audio Silenciado'}
+        </button>
+        {audioPlaying && (
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={audioVolume}
+            onChange={handleVolumeChange}
+            className={styles.volumeSlider}
+            title={`Volumen: ${Math.round(audioVolume * 100)}%`}
+          />
+        )}
+      </div>
+
+      {/* Snapshot & Auxiliary Light */}
+      <div className={styles.group}>
+        <button
+          className={styles.actionBtn}
+          onClick={handleSnapshot}
+          disabled={isCapturing}
+          title="Descargar foto JPEG instantánea"
+        >
+          📸 {isCapturing ? 'Capturando...' : 'Foto Snapshot'}
+        </button>
+
+        <button
+          className={`${styles.actionBtn} ${lightActive ? styles.activeActionBtn : ''}`}
+          onClick={handleToggleLight}
+          title="Enviar comando auxiliar de luz ONVIF"
+        >
+          💡 {lightActive ? 'Luz ON' : 'Luz OFF'}
+        </button>
+      </div>
+
+      {auxNotice && (
+        <div style={{ width: '100%', fontSize: '0.8rem', color: 'var(--accent-amber)', fontFamily: 'var(--font-mono)' }}>
+          ⚠️ Aviso Hardware: {auxNotice}
+        </div>
+      )}
+    </div>
+  );
+};
