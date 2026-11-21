@@ -1,0 +1,18 @@
+# Virtual Environment
+venv/
+
+# Environment Variables
+.env
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# Captured Media
+*.jpg
+*.jpeg
+*.png
+
+# Testing & Tools
+.pytest_cache/
+.superpowers/
