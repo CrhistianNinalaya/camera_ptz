@@ -15,8 +15,8 @@ export class OnvifClient {
 
   public async soapRequest(endpoint: string, action: string, bodyXml: string): Promise<string> {
     const execute = async () => {
-      // 50ms buffer ensures camera micro-controller cleanly closes preceding TCP socket
-      await new Promise((r) => setTimeout(r, 50));
+      // 120ms buffer ensures camera micro-controller cleanly closes preceding TCP socket and recycles descriptors
+      await new Promise((r) => setTimeout(r, 120));
       return this.executeSoapRequest(endpoint, action, bodyXml);
     };
 

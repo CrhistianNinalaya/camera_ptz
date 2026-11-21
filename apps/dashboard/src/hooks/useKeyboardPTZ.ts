@@ -10,6 +10,8 @@ interface UseKeyboardPTZOptions {
 
 export function useKeyboardPTZ({ enabled = true, onMove, onStop, onSpeedChange }: UseKeyboardPTZOptions) {
   const activeKeyRef = useRef<string | null>(null);
+  const isContinuousKeyRef = useRef<boolean>(false);
+  const keyHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -53,14 +55,29 @@ export function useKeyboardPTZ({ enabled = true, onMove, onStop, onSpeedChange }
       if (dir) {
         e.preventDefault();
         activeKeyRef.current = e.code;
+        isContinuousKeyRef.current = false;
         onMove(dir);
+
+        if (keyHoldTimerRef.current) {
+          clearTimeout(keyHoldTimerRef.current);
+        }
+        keyHoldTimerRef.current = setTimeout(() => {
+          isContinuousKeyRef.current = true;
+        }, 250);
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
       if (activeKeyRef.current === e.code) {
         activeKeyRef.current = null;
-        onStop();
+        if (keyHoldTimerRef.current) {
+          clearTimeout(keyHoldTimerRef.current);
+          keyHoldTimerRef.current = null;
+        }
+        if (isContinuousKeyRef.current) {
+          onStop();
+          isContinuousKeyRef.current = false;
+        }
       }
     };
 

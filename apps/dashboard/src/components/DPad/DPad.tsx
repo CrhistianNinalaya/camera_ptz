@@ -17,6 +17,17 @@ export function DPad({
   onStop,
   onSpeedChange,
 }: DPadProps) {
+  const isContinuousMoveRef = React.useRef<boolean>(false);
+  const holdTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (holdTimerRef.current) {
+        clearTimeout(holdTimerRef.current);
+      }
+    };
+  }, []);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>, dir: Direction) => {
     e.preventDefault();
     try {
@@ -24,7 +35,17 @@ export function DPad({
     } catch {
       // Ignore if pointer capture unsupported
     }
+
+    isContinuousMoveRef.current = false;
     onMove(dir);
+
+    // If held longer than 250ms, mark as continuous move so pointerup triggers onStop
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+    }
+    holdTimerRef.current = setTimeout(() => {
+      isContinuousMoveRef.current = true;
+    }, 250);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -34,7 +55,18 @@ export function DPad({
     } catch {
       // Ignore
     }
-    onStop();
+
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+
+    // Only send stop if the button was held down as continuous movement
+    // Quick taps are automatically micro-stepped and stopped by backend presets
+    if (isContinuousMoveRef.current) {
+      onStop();
+      isContinuousMoveRef.current = false;
+    }
   };
 
   return (

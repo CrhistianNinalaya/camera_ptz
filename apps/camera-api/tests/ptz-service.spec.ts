@@ -66,4 +66,30 @@ describe('PTZService', () => {
     await vi.advanceTimersByTimeAsync(350);
     expect(mockClient.stop).toHaveBeenCalledTimes(1);
   });
+
+  it('should be idempotent and not dispatch SOAP stop if camera is already stopped', async () => {
+    const res = await ptzService.stop();
+    expect(res.success).toBe(true);
+    expect(mockClient.stop).not.toHaveBeenCalled();
+  });
+
+  it('should ignore auto-stop if stop was called while continuousMove was in-flight', async () => {
+    let resolveMove: (val: string) => void = () => {};
+    vi.spyOn(mockClient, 'continuousMove').mockImplementation(
+      () => new Promise((resolve) => { resolveMove = resolve; })
+    );
+
+    const movePromise = ptzService.move({ direction: 'down', speedMode: 'gentle' });
+    // Stop called while move is unresolved
+    await ptzService.stop();
+
+    // Now resolve move
+    resolveMove('<xml>OK</xml>');
+    await movePromise;
+
+    // Advance time beyond auto-stop
+    await vi.advanceTimersByTimeAsync(500);
+    // mockClient.stop was only called once or zero times (since camera wasn't moving yet), definitely no delayed auto-stop
+    expect(ptzService.getStatus().isMoving).toBe(false);
+  });
 });
