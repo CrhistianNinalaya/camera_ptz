@@ -42,7 +42,7 @@ describe('PTZService', () => {
 
     // Fast-forward auto-stop timer
     await vi.advanceTimersByTimeAsync(360);
-    expect(mockClient.stop).toHaveBeenCalledWith(true, true);
+    expect(mockClient.stop).toHaveBeenCalledWith(true);
     expect(ptzService.getStatus().isMoving).toBe(false);
   });
 

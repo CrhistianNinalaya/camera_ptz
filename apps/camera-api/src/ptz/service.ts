@@ -97,7 +97,7 @@ export class PTZService {
     }
 
     try {
-      await this.client.stop(true, true);
+      await this.client.stop(true);
       this.isConnected = true;
     } catch (err) {
       this.isConnected = false;

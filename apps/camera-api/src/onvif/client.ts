@@ -9,9 +9,23 @@ export class OnvifError extends Error {
 }
 
 export class OnvifClient {
+  private requestQueue: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly config: AppConfig) {}
 
   public async soapRequest(endpoint: string, action: string, bodyXml: string): Promise<string> {
+    const execute = async () => {
+      // 50ms buffer ensures camera micro-controller cleanly closes preceding TCP socket
+      await new Promise((r) => setTimeout(r, 50));
+      return this.executeSoapRequest(endpoint, action, bodyXml);
+    };
+
+    const task = this.requestQueue.then(execute, execute);
+    this.requestQueue = task.catch(() => {});
+    return task;
+  }
+
+  private async executeSoapRequest(endpoint: string, action: string, bodyXml: string): Promise<string> {
     const securityHeader = buildWSSecurityHeader(this.config.username, this.config.password);
 
     const soapEnvelope = `<?xml version="1.0" encoding="utf-8"?>
@@ -75,7 +89,7 @@ export class OnvifClient {
     return this.soapRequest(ptzEndpoint, action, body);
   }
 
-  public async stop(panTilt: boolean = true, zoom: boolean = true): Promise<string> {
+  public async stop(panTilt: boolean = true): Promise<string> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/Stop';
 
@@ -83,7 +97,6 @@ export class OnvifClient {
       <tptz:Stop>
         <tptz:ProfileToken>${this.config.profileToken}</tptz:ProfileToken>
         <tptz:PanTilt>${panTilt ? 'true' : 'false'}</tptz:PanTilt>
-        <tptz:Zoom>${zoom ? 'true' : 'false'}</tptz:Zoom>
       </tptz:Stop>
     `.trim();
 
