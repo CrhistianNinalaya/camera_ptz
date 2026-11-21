@@ -29,6 +29,9 @@ def test_properties_ptz_endpoint_and_rtsp_url():
     )
     assert config.ptz_endpoint == "http://10.10.10.20:8080/onvif/Ptz"
     assert config.rtsp_url == "rtsp://operator:stream_password@10.10.10.20:5544/live/ch0"
+    assert config.rtsp_sub_url == "rtsp://operator:stream_password@10.10.10.20:5544/live/ch00_1"
+    assert config.get_rtsp_url("main") == config.rtsp_url
+    assert config.get_rtsp_url("sub") == config.rtsp_sub_url
 
 
 def test_load_config_from_env_file(tmp_path):

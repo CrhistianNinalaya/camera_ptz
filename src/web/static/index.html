@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control PTZ & Streaming - Cámara Jooan 2K</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%20width=%22100%22%20height=%22100%22><text y=%22.9em%22 font-size=%2290%22>📹</text></svg>">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="camera-icon">📹</span>
+        <div>
+          <h1>Control PTZ & Streaming en Vivo</h1>
+          <p class="subtitle">Cámara IP Jooan JA-A1A • SoC Novatek NVT</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="connStatus" class="badge badge-success">● EN VIVO</span>
+        <span id="cameraIp" class="badge badge-info">192.168.1.77</span>
+      </div>
+    </header>
+
+    <!-- Main Content Layout -->
+    <main class="main-layout">
+      <!-- Video Section -->
+      <section class="video-card">
+        <div class="video-wrapper" id="videoWrapper">
+          <img id="videoStream" src="/api/stream" alt="Transmisión en vivo" />
+          <div class="video-overlay top-overlay">
+            <span id="channelBadge" class="overlay-badge">🎬 2K Principal (2304x1296)</span>
+            <span id="liveIndicator" class="overlay-badge red-pulse">● REC</span>
+          </div>
+          <button id="btnFullscreen" class="btn-icon overlay-fullscreen" title="Pantalla completa">⛶</button>
+        </div>
+
+        <!-- Stream Switcher & Media Tools Bar -->
+        <div class="media-toolbar">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Flujo RTSP:</span>
+            <button id="btnMainStream" class="btn btn-toggle active" data-channel="main">
+              🎬 2K Principal
+            </button>
+            <button id="btnSubStream" class="btn btn-toggle" data-channel="sub">
+              ⚡ 360p Ligero
+            </button>
+          </div>
+
+          <div class="toolbar-group">
+            <span class="toolbar-label">Audio:</span>
+            <button id="btnAudioToggle" class="btn btn-audio">
+              🔊 Activar Audio
+            </button>
+            <input type="range" id="audioVolume" min="0" max="1" step="0.05" value="0.8" title="Volumen de audio">
+            <audio id="liveAudio" preload="none"></audio>
+          </div>
+
+          <div class="toolbar-group">
+            <button id="btnSnapshot" class="btn btn-primary">
+              📸 Capturar Foto 2K
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PTZ Controls Section -->
+      <section class="controls-card">
+        <h2 class="card-title">🎮 Control PTZ</h2>
+
+        <!-- Speed Presets Selector -->
+        <div class="speed-selector">
+          <span class="control-label">Velocidad de Giro:</span>
+          <div class="speed-buttons">
+            <button class="btn btn-speed active" data-speed="gentle" title="0.15x / 0.4s micro-paso">
+              1. Suave
+            </button>
+            <button class="btn btn-speed" data-speed="normal" title="0.35x / 0.8s paso">
+              2. Normal
+            </button>
+            <button class="btn btn-speed" data-speed="fast" title="0.75x / 1.5s giro rápido">
+              3. Rápido
+            </button>
+          </div>
+        </div>
+
+        <!-- Virtual D-Pad -->
+        <div class="dpad-container">
+          <div class="dpad-grid">
+            <div class="dpad-cell"></div>
+            <button id="btnUp" class="dpad-btn dpad-up" data-dir="up" title="Mover Arriba (W o ↑)">
+              ▲
+            </button>
+            <div class="dpad-cell"></div>
+
+            <button id="btnLeft" class="dpad-btn dpad-left" data-dir="left" title="Mover Izquierda (A o ←)">
+              ◀
+            </button>
+            <button id="btnStop" class="dpad-btn dpad-stop" title="Detener Motor (Espacio)">
+              ⏹
+            </button>
+            <button id="btnRight" class="dpad-btn dpad-right" data-dir="right" title="Mover Derecha (D o →)">
+              ▶
+            </button>
+
+            <div class="dpad-cell"></div>
+            <button id="btnDown" class="dpad-btn dpad-down" data-dir="down" title="Mover Abajo (S o ↓)">
+              ▼
+            </button>
+            <div class="dpad-cell"></div>
+          </div>
+        </div>
+
+        <!-- Keyboard Shortcuts Help -->
+        <div class="shortcuts-box">
+          <h3>⌨️ Atajos de Teclado</h3>
+          <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> : Mover</p>
+          <p><kbd>Espacio</kbd> : Detener (Stop)</p>
+          <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> : Cambiar velocidad</p>
+          <p><kbd>C</kbd> : Capturar foto</p>
+        </div>
+
+        <!-- Activity Feed / Log -->
+        <div class="activity-box">
+          <div class="activity-header">
+            <span>Registro de Actividad:</span>
+            <button id="btnClearLog" class="btn-text">Limpiar</button>
+          </div>
+          <div id="activityLog" class="activity-log">
+            <div class="log-entry log-info">[Listo] Conectado al panel web PTZ.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
