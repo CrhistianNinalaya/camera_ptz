@@ -8,11 +8,21 @@ interface VideoViewportProps {
   speedMode: string;
 }
 
-export const VideoViewport: React.FC<VideoViewportProps> = ({ channel, activeDirection, speedMode }) => {
+export function VideoViewport({ channel, activeDirection, speedMode }: VideoViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [streamError, setStreamError] = useState<boolean>(false);
   const [streamKey, setStreamKey] = useState<number>(Date.now());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
 
   useEffect(() => {
     // Refresh stream timestamp when switching channels
@@ -95,4 +105,5 @@ export const VideoViewport: React.FC<VideoViewportProps> = ({ channel, activeDir
       )}
     </div>
   );
-};
+}
+

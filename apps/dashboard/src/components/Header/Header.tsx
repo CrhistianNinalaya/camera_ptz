@@ -4,9 +4,14 @@ import styles from './Header.module.css';
 interface HeaderProps {
   cameraIp?: string;
   model?: string;
+  isConnected?: boolean;
 }
 
-export const Header: React.FC<HeaderProps> = ({ cameraIp = '192.168.1.77', model = 'Jooan JA-A1A' }) => {
+export function Header({
+  cameraIp = '192.168.1.77',
+  model = 'Jooan JA-A1A',
+  isConnected = true,
+}: HeaderProps) {
   const [time, setTime] = useState<string>('');
 
   useEffect(() => {
@@ -45,11 +50,11 @@ export const Header: React.FC<HeaderProps> = ({ cameraIp = '192.168.1.77', model
           <span className={styles.telemetryLabel}>HORA:</span>
           <span>{time}</span>
         </div>
-        <div className={styles.statusPill}>
-          <span className={styles.pulseDot}></span>
-          EN LÍNEA
+        <div className={isConnected ? styles.statusPill : styles.statusPillOffline}>
+          <span className={isConnected ? styles.pulseDot : styles.pulseDotOffline}></span>
+          {isConnected ? 'EN LÍNEA' : 'SIN CONEXIÓN'}
         </div>
       </div>
     </header>
   );
-};
+}

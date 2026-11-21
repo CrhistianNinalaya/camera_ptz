@@ -8,7 +8,11 @@ interface MediaToolbarProps {
   onSendAuxiliary: (cmd: string) => Promise<{ confirmed?: boolean; hardwareNote?: string }>;
 }
 
-export const MediaToolbar: React.FC<MediaToolbarProps> = ({ currentChannel, onChannelChange, onSendAuxiliary }) => {
+export function MediaToolbar({
+  currentChannel,
+  onChannelChange,
+  onSendAuxiliary,
+}: MediaToolbarProps) {
   const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
   const [audioVolume, setAudioVolume] = useState<number>(0.8);
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
@@ -151,4 +155,5 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({ currentChannel, onCh
       )}
     </div>
   );
-};
+}
+

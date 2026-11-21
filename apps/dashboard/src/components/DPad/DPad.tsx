@@ -10,13 +10,13 @@ interface DPadProps {
   onSpeedChange: (speed: SpeedMode) => void;
 }
 
-export const DPad: React.FC<DPadProps> = ({
+export function DPad({
   activeDirection,
   speedMode,
   onMove,
   onStop,
   onSpeedChange,
-}) => {
+}: DPadProps) {
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>, dir: Direction) => {
     e.preventDefault();
     try {
@@ -139,4 +139,5 @@ export const DPad: React.FC<DPadProps> = ({
       </div>
     </div>
   );
-};
+}
+
