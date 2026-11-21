@@ -21,8 +21,8 @@ Transición de la solución de control y streaming de la cámara IP (Jooan JA-A1
 ## Fases de Implementación Propuestas
 
 ### Fase 1: Traslado del Proyecto y Creación del Monorepo Nx
-1. Trasladar el repositorio actual desde `/home/crhis/.gemini/antigravity/scratch/camera_ptz` hacia `/home/crhis/Documents/Dev/camera_ptz`.
-2. Inicializar el workspace de Nx integrado (`npx create-nx-workspace@latest` o configuración manual de `nx.json`, `pnpm-workspace.yaml`).
+1. [COMPLETADO] Repositorio trasladado a `/home/crhis/Documents/Dev/camera_ptz` (entorno virtual y 57 tests verificados en la nueva ruta).
+2. Inicializar el workspace de Nx integrado (`pnpm-workspace.yaml`, `nx.json`).
 3. Estructurar las carpetas:
    ```text
    camera_ptz/
