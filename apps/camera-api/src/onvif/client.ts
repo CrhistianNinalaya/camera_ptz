@@ -68,7 +68,7 @@ export class OnvifClient {
         <tptz:Velocity>
           <tt:PanTilt x="${x.toFixed(2)}" y="${y.toFixed(2)}" space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace"/>
         </tptz:Velocity>
-        <tptz:Timeout>${timeout}</tptz:Timeout>
+        <tt:Timeout>${timeout}</tt:Timeout>
       </tptz:ContinuousMove>
     `.trim();
 

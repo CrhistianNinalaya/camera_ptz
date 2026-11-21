@@ -59,4 +59,8 @@ export interface CameraInfo {
   onvifPort: number;
   rtspPort: number;
   activeChannel: StreamChannel;
+  isOnline?: boolean;
+  onvifAlive?: boolean;
+  rtspAlive?: boolean;
 }
+

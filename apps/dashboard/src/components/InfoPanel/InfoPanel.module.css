@@ -67,6 +67,16 @@
   word-break: break-all;
 }
 
+.portOnline {
+  color: var(--accent-green);
+  font-weight: 700;
+}
+
+.portOffline {
+  color: var(--accent-red);
+  font-weight: 700;
+}
+
 .capabilitiesSection {
   border-top: 1px solid var(--border-subtle);
   padding-top: 12px;

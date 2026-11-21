@@ -6,6 +6,8 @@ import { streamAudio } from '../stream/audio-streamer';
 import { captureSnapshot } from '../stream/snapshot-service';
 import { config } from '../config';
 
+import { probeCameraConnectivity } from '../onvif/probe';
+
 export const streamRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Live MJPEG Video Stream
   fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/stream', (request, reply) => {
@@ -63,6 +65,7 @@ export const streamRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   // Camera & Stream Metadata
   fastify.get('/api/info', async (request, reply) => {
     const activeChannel = mjpegBroadcaster.getActiveChannel();
+    const probe = await probeCameraConnectivity();
 
     return reply.send({
       camera: {
@@ -73,6 +76,9 @@ export const streamRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
         onvifPort: config.onvifPort,
         rtspPort: config.rtspPort,
         activeChannel,
+        isOnline: probe.isOnline,
+        onvifAlive: probe.onvifAlive,
+        rtspAlive: probe.rtspAlive,
       },
       channels: STREAM_PROFILES,
       capabilities: {

@@ -4,6 +4,7 @@ import { OnvifClient } from '../onvif/client';
 export class PTZService {
   private activeTimer: NodeJS.Timeout | null = null;
   private isMoving: boolean = false;
+  private isConnected: boolean = true;
   private lastDirection?: Direction;
   private currentSpeedMode: SpeedMode = 'gentle';
   private lastActiveTimestamp?: string;
@@ -12,7 +13,7 @@ export class PTZService {
 
   public getStatus(): PTZStatus {
     return {
-      connected: true,
+      connected: this.isConnected,
       isMoving: this.isMoving,
       currentSpeedMode: this.currentSpeedMode,
       lastDirection: this.lastDirection,
@@ -57,7 +58,13 @@ export class PTZService {
         break;
     }
 
-    await this.client.continuousMove(x, y, 'PT4S');
+    try {
+      await this.client.continuousMove(x, y, 'PT4S');
+      this.isConnected = true;
+    } catch (err) {
+      this.isConnected = false;
+      throw err;
+    }
 
     this.isMoving = true;
     this.lastDirection = payload.direction;
@@ -89,7 +96,14 @@ export class PTZService {
       this.activeTimer = null;
     }
 
-    await this.client.stop(true, true);
+    try {
+      await this.client.stop(true, true);
+      this.isConnected = true;
+    } catch (err) {
+      this.isConnected = false;
+      throw err;
+    }
+
     this.isMoving = false;
     this.lastActiveTimestamp = new Date().toISOString();
 

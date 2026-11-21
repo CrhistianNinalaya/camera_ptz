@@ -24,7 +24,7 @@ export function App() {
     lastError: ptzError,
   } = usePTZCommand();
 
-  const { info, loading: infoLoading, error: infoError, refetch: refetchInfo } = useCameraInfo();
+  const { info, loading: infoLoading, error: infoError, isOnline, refetch: refetchInfo } = useCameraInfo();
 
   // Wire keyboard PTZ controls (WASD, Arrows, Space, 1/2/3)
   useKeyboardPTZ({
@@ -54,7 +54,7 @@ export function App() {
       <Header
         cameraIp={info?.camera?.ip || '192.168.1.77'}
         model={info?.camera?.model || 'Jooan JA-A1A'}
-        isConnected={!infoError}
+        isConnected={isOnline}
       />
 
       <main className={styles.mainLayout}>
@@ -69,6 +69,14 @@ export function App() {
             onChannelChange={handleChannelChange}
             onSendAuxiliary={sendAuxiliary}
           />
+          {!isOnline && !infoLoading && (
+            <div className={styles.offlineAlert}>
+              <span>⚠️ La cámara no responde en {info?.camera?.ip || '192.168.1.77'} (puertos 8899 ONVIF / 554 RTSP).</span>
+              <button className={styles.reconnectBtn} onClick={refetchInfo}>
+                Reintentar
+              </button>
+            </div>
+          )}
           {displayError && (
             <div className={styles.errorToast}>
               <span>⚠️ Error PTZ: {displayError}</span>

@@ -20,7 +20,7 @@ export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
           </button>
         </div>
         <div className={styles.errorBanner}>
-          ⚠️ Error al consultar telemetría: {error}
+          ⚠️ Error de comunicación con API: {error}
         </div>
       </div>
     );
@@ -28,6 +28,8 @@ export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
 
   const camera = info?.camera;
   const capabilities = info?.capabilities;
+  const onvifAlive = camera?.onvifAlive ?? false;
+  const rtspAlive = camera?.rtspAlive ?? false;
 
   return (
     <div className={styles.panel}>
@@ -48,29 +50,33 @@ export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
           <span className={styles.cardValue}>{camera?.model || 'Jooan JA-A1A'}</span>
         </div>
         <div className={styles.infoCard}>
-          <span className={styles.cardLabel}>Firmware</span>
-          <span className={styles.cardValue}>{camera?.firmwareVersion || '05.02.31.72'}</span>
+          <span className={styles.cardLabel}>Puerto ONVIF (8899)</span>
+          <span className={`${styles.cardValue} ${onvifAlive ? styles.portOnline : styles.portOffline}`}>
+            {onvifAlive ? '● ACTIVO' : '○ NO RESPONDE'}
+          </span>
         </div>
         <div className={styles.infoCard}>
-          <span className={styles.cardLabel}>Objetivo IP</span>
-          <span className={styles.cardValue}>{camera?.ip || '192.168.1.77'}</span>
+          <span className={styles.cardLabel}>Puerto RTSP (554)</span>
+          <span className={`${styles.cardValue} ${rtspAlive ? styles.portOnline : styles.portOffline}`}>
+            {rtspAlive ? '● ACTIVO' : '○ NO RESPONDE'}
+          </span>
         </div>
       </div>
 
       <div className={styles.capabilitiesSection}>
         <span className={styles.cardLabel}>Capacidades ONVIF / RTSP</span>
         <div className={styles.capabilityPills}>
-          <span className={`${styles.pill} ${capabilities?.ptzContinuousMove ? styles.pillActive : ''}`}>
-            ✓ PTZ Continuous (PT4S)
+          <span className={`${styles.pill} ${capabilities?.ptzContinuousMove && onvifAlive ? styles.pillActive : ''}`}>
+            {onvifAlive ? '✓ PTZ (PT4S)' : '✗ PTZ Bloqueado'}
           </span>
           <span className={`${styles.pill} ${capabilities?.auxiliaryCommandsSupported ? styles.pillActive : ''}`}>
-            ✓ Luz Auxiliar (LEDs)
+            ✓ Luz Auxiliar (LDR)
           </span>
           <span className={`${styles.pill} ${capabilities?.motionEventsSupported ? styles.pillActive : ''}`}>
             ✓ Eventos ONVIF WS
           </span>
-          <span className={`${styles.pill} ${styles.pillActive}`}>
-            ✓ RTSP H.264 / G.711a
+          <span className={`${styles.pill} ${rtspAlive ? styles.pillActive : ''}`}>
+            {rtspAlive ? '✓ RTSP H.264' : '✗ RTSP Desconectado'}
           </span>
         </div>
       </div>
