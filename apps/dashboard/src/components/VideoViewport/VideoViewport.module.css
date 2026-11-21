@@ -51,32 +51,34 @@
   pointer-events: auto;
 }
 
-.recBadge {
+.liveBadge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
   background: var(--bg-overlay);
-  border: 1px solid var(--accent-red);
+  border: 1px solid var(--accent-green);
   border-radius: var(--radius-sm);
-  color: var(--accent-red);
+  color: var(--accent-green);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 700;
   backdrop-filter: blur(4px);
 }
 
-.recDot {
+.liveDot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: var(--accent-red);
-  box-shadow: 0 0 8px var(--accent-red);
-  animation: recBlink 1s infinite steps(1, start);
+  background-color: var(--accent-green);
+  box-shadow: 0 0 8px var(--accent-green);
+  animation: livePulse 2s infinite ease-in-out;
 }
 
-@keyframes recBlink {
-  50% { opacity: 0; }
+@keyframes livePulse {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.7; }
 }
 
 .resolutionBadge {

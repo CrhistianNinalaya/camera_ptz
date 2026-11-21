@@ -73,9 +73,9 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
       {/* Top HUD overlays */}
       <div className={styles.topOverlay}>
         <div className={styles.badgeGroup}>
-          <div className={styles.recBadge}>
-            <span className={styles.recDot} />
-            LIVE REC
+          <div className={styles.liveBadge}>
+            <span className={styles.liveDot} />
+            EN VIVO
           </div>
           <div className={styles.resolutionBadge}>
             {channel === 'main' ? '2K HD (2304x1296)' : '360p Fluido (640x360)'}
