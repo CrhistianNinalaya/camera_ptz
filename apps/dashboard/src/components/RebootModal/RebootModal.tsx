@@ -16,6 +16,34 @@ const POLL_TIMEOUT_MS = 60000;
 const AUTO_CLOSE_MS = 1500;
 const POLL_START_THRESHOLD_SECONDS = 10;
 
+function trapFocus(e: KeyboardEvent, container: HTMLElement): void {
+  const focusable = Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  );
+
+  if (focusable.length === 0) {
+    e.preventDefault();
+    return;
+  }
+
+  const firstElement = focusable[0];
+  const lastElement = focusable[focusable.length - 1];
+  const isShift = e.shiftKey;
+  const isAtFirst = document.activeElement === firstElement;
+  const isAtLast = document.activeElement === lastElement;
+  const isOutside = !container.contains(document.activeElement);
+
+  if (isShift && (isAtFirst || isOutside)) {
+    lastElement.focus();
+    e.preventDefault();
+  } else if (!isShift && (isAtLast || isOutside)) {
+    firstElement.focus();
+    e.preventDefault();
+  }
+}
+
 function ConfirmPhaseView({
   onConfirm,
   onClose,
@@ -208,10 +236,16 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
   const [pollingDuration, setPollingDuration] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const isOpenRef = useRef<boolean>(isOpen);
+  isOpenRef.current = isOpen;
+
+  const modalRef = useRef<HTMLDivElement>(null);
   const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const pollAbortRef = useRef<AbortController | null>(null);
+  const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollingStartTimeRef = useRef<number | null>(null);
   const isCheckingRef = useRef<boolean>(false);
 
@@ -232,34 +266,58 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+    if (pollAbortRef.current) {
+      pollAbortRef.current.abort();
+      pollAbortRef.current = null;
+    }
+    if (pollTimeoutRef.current) {
+      clearTimeout(pollTimeoutRef.current);
+      pollTimeoutRef.current = null;
+    }
     isCheckingRef.current = false;
   }, []);
 
   const checkReconnection = useCallback(async (): Promise<boolean> => {
-    if (isCheckingRef.current) return false;
+    if (isCheckingRef.current || !isOpenRef.current) return false;
     isCheckingRef.current = true;
     try {
+      if (pollAbortRef.current) {
+        pollAbortRef.current.abort();
+      }
+      if (pollTimeoutRef.current) {
+        clearTimeout(pollTimeoutRef.current);
+      }
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1800);
+      pollAbortRef.current = controller;
+      pollTimeoutRef.current = setTimeout(() => controller.abort(), 1800);
+
       const res = await fetch('/api/info', { signal: controller.signal });
-      clearTimeout(timeoutId);
+      if (pollTimeoutRef.current) {
+        clearTimeout(pollTimeoutRef.current);
+        pollTimeoutRef.current = null;
+      }
+      if (!isOpenRef.current) return false;
       if (!res.ok) return false;
       const data = await res.json();
       return Boolean(data.camera?.isOnline);
     } catch {
       return false;
     } finally {
+      pollAbortRef.current = null;
       isCheckingRef.current = false;
     }
   }, []);
 
   const handleRebootSuccess = useCallback(() => {
+    if (!isOpenRef.current) return;
     clearAllTimers();
     setPhase('success');
     setProgress(100);
     onRebootSuccess?.();
     autoCloseTimeoutRef.current = setTimeout(() => {
-      onClose();
+      if (isOpenRef.current) {
+        onClose();
+      }
     }, AUTO_CLOSE_MS);
   }, [clearAllTimers, onRebootSuccess, onClose]);
 
@@ -270,6 +328,7 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
     }
 
     const pollStep = async () => {
+      if (!isOpenRef.current) return;
       const elapsed = Date.now() - (pollingStartTimeRef.current ?? Date.now());
       setPollingDuration(Math.floor(elapsed / 1000));
 
@@ -283,7 +342,7 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
       }
 
       const online = await checkReconnection();
-      if (online) {
+      if (online && isOpenRef.current && pollIntervalRef.current !== null) {
         handleRebootSuccess();
       }
     };
@@ -337,9 +396,10 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
       if (!res.ok) {
         if (res.status === 409) {
           const data = await res.json().catch(() => ({}));
+          const cooldownSec = data.estimatedSeconds ?? data.remainingSeconds;
           const seconds =
-            typeof data.remainingSeconds === 'number' && data.remainingSeconds > 0
-              ? data.remainingSeconds
+            typeof cooldownSec === 'number' && cooldownSec > 0
+              ? cooldownSec
               : DEFAULT_REBOOT_SECONDS;
           setCountdown(seconds);
           startCountdown(seconds);
@@ -386,11 +446,14 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
     };
   }, [isOpen, clearAllTimers]);
 
+  // Keyboard navigation: Escape to close and Tab focus trap
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+      } else if (e.key === 'Tab' && modalRef.current) {
+        trapFocus(e, modalRef.current);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -398,6 +461,22 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, onClose]);
+
+  // Initial focus on modal opening or phase transition
+  useEffect(() => {
+    if (!isOpen) return;
+    const focusable = modalRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (focusable && focusable.length > 0) {
+      const primary = modalRef.current?.querySelector<HTMLElement>(
+        `.${styles.confirmBtn}, .${styles.primaryBtn}`
+      );
+      (primary ?? focusable[0]).focus();
+    } else {
+      modalRef.current?.focus();
+    }
+  }, [isOpen, phase]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -410,10 +489,12 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
   return (
     <div className={styles.backdrop} onClick={handleBackdropClick} role="presentation">
       <div
+        ref={modalRef}
         className={styles.modal}
         role="dialog"
         aria-modal="true"
         aria-labelledby="reboot-modal-title"
+        tabIndex={-1}
       >
         <div className={styles.header}>
           <h2 id="reboot-modal-title" className={styles.headerTitle}>
