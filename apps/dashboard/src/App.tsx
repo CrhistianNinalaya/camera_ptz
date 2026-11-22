@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { StreamChannel, Direction } from '@camera/shared';
 import { Header } from './components/Header/Header';
 import { VideoViewport } from './components/VideoViewport/VideoViewport';
@@ -15,6 +15,41 @@ export function App() {
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const [isStandby, setIsStandby] = useState<boolean>(false);
   const [isTogglingStandby, setIsTogglingStandby] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(true);
+  const [volume, setVolume] = useState<number>(0.8);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const handleToggleMute = useCallback(() => {
+    if (isStandby) return;
+    setIsMuted((prev) => {
+      const nextMuted = !prev;
+      if (videoRef.current) {
+        videoRef.current.muted = nextMuted;
+        if (!nextMuted) {
+          videoRef.current.volume = volume;
+          videoRef.current.play().catch(() => {});
+        }
+      }
+      return nextMuted;
+    });
+  }, [isStandby, volume]);
+
+  const handleVolumeChange = useCallback((newVolume: number) => {
+    setVolume(newVolume);
+    if (videoRef.current) {
+      videoRef.current.volume = newVolume;
+    }
+  }, []);
+
+  // When entering standby, mute immediately
+  useEffect(() => {
+    if (isStandby) {
+      setIsMuted(true);
+      if (videoRef.current) {
+        videoRef.current.muted = true;
+      }
+    }
+  }, [isStandby]);
 
   const {
     activeDirection,
@@ -122,6 +157,8 @@ export function App() {
       <main className={styles.mainLayout}>
         <section className={styles.videoSection}>
           <VideoViewport
+            videoRef={videoRef}
+            isMuted={isMuted}
             channel={channel}
             activeDirection={activeDirection}
             speedMode={speedMode}
@@ -136,6 +173,10 @@ export function App() {
             isStandby={isStandby}
             onToggleStandby={handleToggleStandby}
             isTogglingStandby={isTogglingStandby}
+            isMuted={isMuted}
+            onToggleMute={handleToggleMute}
+            volume={volume}
+            onVolumeChange={handleVolumeChange}
           />
           {!isOnline && !infoLoading && (
             <div className={styles.offlineAlert}>

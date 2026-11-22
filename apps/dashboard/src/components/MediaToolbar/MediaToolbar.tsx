@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Video,
   Zap,
@@ -22,6 +22,10 @@ interface MediaToolbarProps {
   isStandby: boolean;
   onToggleStandby: () => void;
   isTogglingStandby?: boolean;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
+  volume?: number;
+  onVolumeChange?: (volume: number) => void;
 }
 
 export function MediaToolbar({
@@ -31,52 +35,42 @@ export function MediaToolbar({
   isStandby,
   onToggleStandby,
   isTogglingStandby = false,
+  isMuted: controlledMuted,
+  onToggleMute,
+  volume: controlledVolume,
+  onVolumeChange,
 }: MediaToolbarProps) {
-  const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
-  const [audioVolume, setAudioVolume] = useState<number>(0.8);
+  const [internalMuted, setInternalMuted] = useState<boolean>(true);
+  const [internalVolume, setInternalVolume] = useState<number>(0.8);
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
   const [lightActive, setLightActive] = useState<boolean>(false);
   const [auxNotice, setAuxNotice] = useState<string | null>(null);
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    if (isStandby && audioPlaying) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = '';
-      }
-      setAudioPlaying(false);
-    }
-  }, [isStandby, audioPlaying]);
+  const isMuted = controlledMuted !== undefined ? controlledMuted : internalMuted;
+  const audioVolume = controlledVolume !== undefined ? controlledVolume : internalVolume;
 
   const getAudioTitle = () => {
     if (isStandby) {
       return 'Micrófono inactivo en modo privacidad';
     }
-    return audioPlaying ? 'Silenciar micrófono' : 'Escuchar audio en vivo';
+    return isMuted ? 'Escuchar audio en vivo' : 'Silenciar micrófono';
   };
 
-  const toggleAudio = () => {
-    if (!audioRef.current) return;
-
-    if (audioPlaying) {
-      audioRef.current.pause();
-      audioRef.current.src = '';
-      setAudioPlaying(false);
+  const handleToggleAudio = () => {
+    if (isStandby) return;
+    if (onToggleMute) {
+      onToggleMute();
     } else {
-      audioRef.current.src = `/api/audio?channel=${currentChannel}&_t=${Date.now()}`;
-      audioRef.current.volume = audioVolume;
-      audioRef.current.play().catch(console.error);
-      setAudioPlaying(true);
+      setInternalMuted((prev) => !prev);
     }
   };
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseFloat(e.target.value);
-    setAudioVolume(val);
-    if (audioRef.current) {
-      audioRef.current.volume = val;
+    if (onVolumeChange) {
+      onVolumeChange(val);
+    } else {
+      setInternalVolume(val);
     }
   };
 
@@ -118,9 +112,6 @@ export function MediaToolbar({
 
   return (
     <div className={styles.toolbar}>
-      {/* Hidden native audio element */}
-      <audio ref={audioRef} preload="none" />
-
       {/* Stream Channel Switcher */}
       <div className={styles.group}>
         <span className={styles.label}>Flujo RTSP:</span>
@@ -142,16 +133,16 @@ export function MediaToolbar({
         </div>
       </div>
 
-      {/* Live Audio Controls */}
+      {/* Live Audio Controls (Directly controlling WebRTC Video Audio Track) */}
       <div className={styles.group}>
         <span className={styles.label}>Micrófono:</span>
         <button
-          className={`${styles.actionBtn} ${audioPlaying ? styles.activeActionBtn : ''}`}
-          onClick={toggleAudio}
+          className={`${styles.actionBtn} ${!isMuted ? styles.activeActionBtn : ''}`}
+          onClick={handleToggleAudio}
           disabled={isStandby}
           title={getAudioTitle()}
         >
-          {audioPlaying ? (
+          {!isMuted ? (
             <>
               <Volume2 size={16} /> Audio Activo
             </>
@@ -161,7 +152,7 @@ export function MediaToolbar({
             </>
           )}
         </button>
-        {audioPlaying && (
+        {!isMuted && (
           <input
             type="range"
             min="0"
@@ -238,4 +229,3 @@ export function MediaToolbar({
     </div>
   );
 }
-
