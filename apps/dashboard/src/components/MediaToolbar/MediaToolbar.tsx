@@ -71,7 +71,7 @@ export function MediaToolbar({
   };
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = parseFloat(e.target.value);
+    const val = Number.parseFloat(e.target.value);
     if (onVolumeChange) {
       onVolumeChange(val);
     } else {

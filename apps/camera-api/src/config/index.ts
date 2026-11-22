@@ -28,9 +28,9 @@ function requireEnv(key: string): string {
 
 function requireIntEnv(key: string): number {
   const value = requireEnv(key);
-  const parsed = parseInt(value, 10);
+  const parsed = Number.parseInt(value, 10);
   if (Number.isNaN(parsed)) {
-    throw new Error(`[Config Error] Environment variable ${key} must be an integer, received: "${value}"`);
+    throw new TypeError(`[Config Error] Environment variable ${key} must be an integer, received: "${value}"`);
   }
   return parsed;
 }
