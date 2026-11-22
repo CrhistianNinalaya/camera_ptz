@@ -6,6 +6,7 @@ import { PTZService } from './ptz/service';
 import { ptzRoutes } from './routes/ptz.routes';
 import { streamRoutes } from './routes/stream.routes';
 import { cameraRoutes } from './routes/camera.routes';
+import { webrtcRoutes, terminateAllWebRTCSessions } from './routes/webrtc.routes';
 import { mjpegBroadcaster } from './stream/mjpeg-broadcaster';
 
 export interface AppOptions {
@@ -34,6 +35,15 @@ export async function buildApp(options: AppOptions = {}) {
       done(syntaxError, undefined);
     }
   });
+
+  // WHEP SDP and trickle ICE candidate parsers (RFC 9619)
+  fastify.addContentTypeParser(
+    ['application/sdp', 'application/trickle-ice-sdpfrag', 'text/plain'],
+    { parseAs: 'string' },
+    (_req, body, done) => {
+      done(null, body);
+    }
+  );
 
   const allowedOrigins = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
@@ -65,11 +75,23 @@ export async function buildApp(options: AppOptions = {}) {
       cb(new Error('Not allowed by CORS'), false);
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    exposedHeaders: ['Location', 'Content-Type'],
   });
 
-  // Gracefully terminate child processes on server close (COD-02)
+  // Terminate active WebRTC sessions when privacy standby mode is enabled
+  const cleanupStandby = mjpegBroadcaster.onStandbyChange((enabled) => {
+    if (enabled) {
+      terminateAllWebRTCSessions().catch((err) => {
+        fastify.log.warn(`[Standby] Error terminating WebRTC sessions: ${String(err)}`);
+      });
+    }
+  });
+
+  // Gracefully terminate child processes and WebRTC sessions on server close (COD-02)
   fastify.addHook('onClose', async () => {
+    cleanupStandby();
     mjpegBroadcaster.stop();
+    await terminateAllWebRTCSessions();
   });
 
   // Initialize ONVIF Client & PTZ Service
@@ -80,6 +102,7 @@ export async function buildApp(options: AppOptions = {}) {
   await fastify.register(ptzRoutes(ptzService));
   await fastify.register(streamRoutes(ptzService));
   await fastify.register(cameraRoutes(onvifClient));
+  await fastify.register(webrtcRoutes);
 
   // Health check route
   fastify.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));

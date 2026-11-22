@@ -22,6 +22,14 @@ export class MJPEGBroadcaster {
   private lastFrameTimestamp: number = 0;
   private lastFrame: Buffer | null = null;
   private isStandbyActive: boolean = false;
+  private standbyListeners: Array<(enabled: boolean) => void> = [];
+
+  public onStandbyChange(listener: (enabled: boolean) => void): () => void {
+    this.standbyListeners.push(listener);
+    return () => {
+      this.standbyListeners = this.standbyListeners.filter((l) => l !== listener);
+    };
+  }
 
   public isStandby(): boolean {
     return this.isStandbyActive;
@@ -29,6 +37,13 @@ export class MJPEGBroadcaster {
 
   public setStandby(enabled: boolean): void {
     this.isStandbyActive = enabled;
+    for (const listener of this.standbyListeners) {
+      try {
+        listener(enabled);
+      } catch (err) {
+        console.error('[MJPEGBroadcaster] Error in standby listener:', err);
+      }
+    }
     if (enabled) {
       console.log('[MJPEGBroadcaster] Privacy standby mode enabled. Terminating active streaming.');
       for (const [id, client] of this.subscribers.entries()) {

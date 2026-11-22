@@ -14,6 +14,7 @@ export interface AppConfig {
   profileToken: string;
   port: number;
   host: string;
+  webrtcGatewayUrl: string;
 }
 
 export const config: AppConfig = {
@@ -26,6 +27,7 @@ export const config: AppConfig = {
   profileToken: process.env.PTZ_PROFILE_TOKEN || 'profile_0',
   port: parseInt(process.env.PORT || process.env.WEB_PORT || '8000', 10),
   host: process.env.HOST || process.env.WEB_HOST || '0.0.0.0',
+  webrtcGatewayUrl: process.env.GO2RTC_URL || 'http://127.0.0.1:1984',
 };
 
 export function getOnvifPtzUrl(): string {
