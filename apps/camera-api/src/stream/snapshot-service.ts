@@ -7,7 +7,7 @@ export function buildSnapshotFfmpegArgs(rtspUrl: string, enhanced = true): strin
   const args = [
     '-y',
     '-loglevel', 'error',
-    '-stimeout', '5000000', // 5 seconds network socket timeout (in microseconds)
+    '-timeout', '5000000', // 5 seconds network socket timeout (in microseconds)
     '-rtsp_transport', 'tcp',
     '-i', rtspUrl,
     '-frames:v', '1',
