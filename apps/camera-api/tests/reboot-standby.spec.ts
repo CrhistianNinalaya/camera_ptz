@@ -113,6 +113,34 @@ describe('Remote Reboot & Privacy Standby Endpoints', () => {
       expect(body.isRebooting).toBe(true);
       expect(body.remainingSeconds).toBeGreaterThan(0);
     });
+
+    it('should reset reboot state and cancel timer if reboot fails, allowing subsequent retry', async () => {
+      // Mock failure on next reboot attempt
+      vi.spyOn(OnvifClient.prototype, 'soapRequest').mockRejectedValueOnce(
+        new Error('Camera communication timeout')
+      );
+
+      // Force-expire current in-flight reboot status for testing retry logic
+      const failApp = await buildApp();
+      await failApp.ready();
+
+      const failRes = await failApp.inject({
+        method: 'POST',
+        url: '/api/camera/reboot',
+      });
+      expect(failRes.statusCode).toBe(502);
+      expect(failRes.json().error).toMatch(/failed/i);
+
+      // Immediately verify that failure cancelled timer and reset state: next attempt succeeds with 200
+      const retryRes = await failApp.inject({
+        method: 'POST',
+        url: '/api/camera/reboot',
+      });
+      expect(retryRes.statusCode).toBe(200);
+      expect(retryRes.json().success).toBe(true);
+
+      await failApp.close();
+    });
   });
 
   describe('OnvifClient.systemReboot() unit method', () => {

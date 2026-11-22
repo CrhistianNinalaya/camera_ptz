@@ -9,8 +9,16 @@ const REBOOT_COOLDOWN_MS = ESTIMATED_REBOOT_SECONDS * 1000;
 export const cameraRoutes = (onvifClient: OnvifClient): FastifyPluginAsync => {
   let isRebooting = false;
   let rebootInitiatedAt = 0;
+  let rebootTimer: NodeJS.Timeout | null = null;
 
   return async (fastify: FastifyInstance) => {
+    fastify.addHook('onClose', async () => {
+      if (rebootTimer) {
+        clearTimeout(rebootTimer);
+        rebootTimer = null;
+      }
+    });
+
     fastify.post(
       '/api/camera/reboot',
       {
@@ -33,12 +41,19 @@ export const cameraRoutes = (onvifClient: OnvifClient): FastifyPluginAsync => {
           });
         }
 
+        if (rebootTimer) {
+          clearTimeout(rebootTimer);
+          rebootTimer = null;
+        }
+
         isRebooting = true;
         rebootInitiatedAt = now;
 
-        setTimeout(() => {
+        rebootTimer = setTimeout(() => {
           isRebooting = false;
+          rebootTimer = null;
         }, REBOOT_COOLDOWN_MS);
+        rebootTimer.unref();
 
         try {
           // Stop broadcaster to release RTSP connections while hardware reboots
@@ -53,6 +68,10 @@ export const cameraRoutes = (onvifClient: OnvifClient): FastifyPluginAsync => {
             estimatedSeconds: ESTIMATED_REBOOT_SECONDS,
           });
         } catch (err) {
+          if (rebootTimer) {
+            clearTimeout(rebootTimer);
+            rebootTimer = null;
+          }
           isRebooting = false;
           rebootInitiatedAt = 0;
           fastify.log.error(err, 'Failed to trigger camera reboot');
