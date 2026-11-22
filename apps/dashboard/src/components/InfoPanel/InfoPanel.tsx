@@ -1,6 +1,7 @@
-import React from 'react';
-import { RefreshCw, AlertTriangle, Activity } from 'lucide-react';
+import React, { useState } from 'react';
+import { RefreshCw, AlertTriangle, Activity, Power } from 'lucide-react';
 import { CameraApiInfo } from '../../hooks/useCameraInfo';
+import { RebootModal } from '../RebootModal/RebootModal';
 import styles from './InfoPanel.module.css';
 
 interface InfoPanelProps {
@@ -65,8 +66,19 @@ function CapabilitySection({
 }
 
 export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
+  const [isRebootOpen, setIsRebootOpen] = useState(false);
+
   if (error) {
-    return <ErrorPanel error={error} loading={loading} onRefresh={onRefresh} />;
+    return (
+      <>
+        <ErrorPanel error={error} loading={loading} onRefresh={onRefresh} />
+        <RebootModal
+          isOpen={isRebootOpen}
+          onClose={() => setIsRebootOpen(false)}
+          onRebootSuccess={onRefresh}
+        />
+      </>
+    );
   }
 
   const camera = info?.camera;
@@ -74,45 +86,70 @@ export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
   const rtspAlive = Boolean(camera?.rtspAlive);
 
   return (
-    <div className={styles.panel}>
-      <div className={styles.panelTitle}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Activity size={16} /> Telemetría de Hardware
-        </span>
-        <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
-          <RefreshCw size={12} className={loading ? styles.spinIcon : undefined} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
-          {loading ? 'Actualizando...' : 'Actualizar'}
-        </button>
+    <>
+      <div className={styles.panel}>
+        <div className={styles.panelTitle}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Activity size={16} /> Telemetría de Hardware
+          </span>
+          <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
+            <RefreshCw
+              size={12}
+              className={loading ? styles.spinIcon : undefined}
+              style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }}
+            />
+            {loading ? 'Actualizando...' : 'Actualizar'}
+          </button>
+        </div>
+
+        <div className={styles.infoGrid}>
+          <div className={styles.infoCard}>
+            <span className={styles.cardLabel}>SoC / Hardware</span>
+            <span className={styles.cardValue}>{camera?.hardware || 'Novatek NVT'}</span>
+          </div>
+          <div className={styles.infoCard}>
+            <span className={styles.cardLabel}>Modelo</span>
+            <span className={styles.cardValue}>{camera?.model || 'Jooan JA-A1A'}</span>
+          </div>
+          <div className={styles.infoCard}>
+            <span className={styles.cardLabel}>Puerto ONVIF (8899)</span>
+            <span className={`${styles.cardValue} ${onvifAlive ? styles.portOnline : styles.portOffline}`}>
+              {onvifAlive ? '● ACTIVO' : '○ NO RESPONDE'}
+            </span>
+          </div>
+          <div className={styles.infoCard}>
+            <span className={styles.cardLabel}>Puerto RTSP (554)</span>
+            <span className={`${styles.cardValue} ${rtspAlive ? styles.portOnline : styles.portOffline}`}>
+              {rtspAlive ? '● ACTIVO' : '○ NO RESPONDE'}
+            </span>
+          </div>
+        </div>
+
+        <CapabilitySection
+          capabilities={info?.capabilities}
+          onvifAlive={onvifAlive}
+          rtspAlive={rtspAlive}
+        />
+
+        <div className={styles.actionsSection}>
+          <button
+            type="button"
+            className={styles.rebootBtn}
+            onClick={() => setIsRebootOpen(true)}
+            title="Reiniciar cámara remotamente vía ONVIF"
+          >
+            <Power size={13} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 5 }} />
+            Reiniciar Cámara
+          </button>
+        </div>
       </div>
 
-      <div className={styles.infoGrid}>
-        <div className={styles.infoCard}>
-          <span className={styles.cardLabel}>SoC / Hardware</span>
-          <span className={styles.cardValue}>{camera?.hardware || 'Novatek NVT'}</span>
-        </div>
-        <div className={styles.infoCard}>
-          <span className={styles.cardLabel}>Modelo</span>
-          <span className={styles.cardValue}>{camera?.model || 'Jooan JA-A1A'}</span>
-        </div>
-        <div className={styles.infoCard}>
-          <span className={styles.cardLabel}>Puerto ONVIF (8899)</span>
-          <span className={`${styles.cardValue} ${onvifAlive ? styles.portOnline : styles.portOffline}`}>
-            {onvifAlive ? '● ACTIVO' : '○ NO RESPONDE'}
-          </span>
-        </div>
-        <div className={styles.infoCard}>
-          <span className={styles.cardLabel}>Puerto RTSP (554)</span>
-          <span className={`${styles.cardValue} ${rtspAlive ? styles.portOnline : styles.portOffline}`}>
-            {rtspAlive ? '● ACTIVO' : '○ NO RESPONDE'}
-          </span>
-        </div>
-      </div>
-
-      <CapabilitySection
-        capabilities={info?.capabilities}
-        onvifAlive={onvifAlive}
-        rtspAlive={rtspAlive}
+      <RebootModal
+        isOpen={isRebootOpen}
+        onClose={() => setIsRebootOpen(false)}
+        onRebootSuccess={onRefresh}
       />
-    </div>
+    </>
   );
 }
+
