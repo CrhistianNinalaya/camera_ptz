@@ -1,0 +1,14 @@
+# go2rtc configuration for Jooan JA-A1A PTZ Camera
+# Documentation: https://github.com/AlexxIT/go2rtc
+
+api:
+  listen: "127.0.0.1:1984"
+
+webrtc:
+  listen: "127.0.0.1:8555"
+
+streams:
+  camera_main:
+    - "rtsp://admin:123456@192.168.1.77:554/live/ch0"
+  camera_sub:
+    - "rtsp://admin:123456@192.168.1.77:554/live/ch00_1"

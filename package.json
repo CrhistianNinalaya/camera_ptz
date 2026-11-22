@@ -10,6 +10,8 @@
     "test": "nx run-many -t test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "go2rtc:download": "bash tools/scripts/get-go2rtc.sh",
+    "go2rtc:start": "./tools/go2rtc/go2rtc -c tools/go2rtc/go2rtc.yaml",
     "test:python": "cd tools/python_cli && venv/bin/pytest tests/",
     "python:cli": "cd tools/python_cli && venv/bin/python3 main.py"
   },

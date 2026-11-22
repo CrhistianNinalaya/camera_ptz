@@ -22,3 +22,7 @@ node_modules/
 dist/
 .nx/
 *.tsbuildinfo
+
+# Binaries
+tools/go2rtc/go2rtc
+
