@@ -1,246 +1,170 @@
-# Camera PTZ Controller (ONVIF)
+# Camera PTZ Fullstack Suite (Nx Monorepo)
 
-Controlador modular y profesional en Python para cámaras IP de seguridad con capacidades PTZ (Pan/Tilt/Zoom), compatible con el estándar ONVIF y optimizado para cámaras tipo **Jooan / Xiongmai** y similares.
+Suite profesional de control PTZ, visualización de video de baja latencia y monitoreo en tiempo real para cámaras IP de seguridad (Jooan JA-A1A / SoC Novatek NVT y dispositivos compatibles con ONVIF Profile S).
 
-El proyecto implementa una arquitectura desacoplada y robusta, autenticación **WS-Security PasswordDigest** pura (sin dependencias incompatibles con Python 3.14+), perfiles de velocidad suave (*gentle*) para evitar giros bruscos, interfaz por línea de comandos (CLI) unificada y controlador interactivo por teclado en tiempo real.
+El proyecto está construido como un **Monorepo en Nx** con **TypeScript Fullstack** y un cliente de rescate en Python:
+* **Frontend Web:** React 19 + Vite + CSS Modules nativos (cero dependencias de CSS externas, cero librerías externas de red; Web APIs nativas).
+* **Backend de Streaming y Control:** Node.js + TypeScript con Fastify, puente FFmpeg multiplexado 1-a-N para video MJPEG y audio ambiental MP3, y cliente SOAP ONVIF con WS-Security nativo (`node:crypto`).
+* **Contratos Compartidos:** Librería `@camera/shared` con contratos DTO, enums y tipos unificados entre cliente y servidor.
+* **Herramientas de Consola:** CLI en Python con 57 pruebas unitarias (`pytest`) bajo `tools/python_cli`.
 
 ---
 
-## 🏛️ Arquitectura del Proyecto
-
-El sistema está estructurado en capas limpias y testeables:
+## 🏛️ Arquitectura del Monorepo
 
 ```text
 camera_ptz/
-├── .env.example              # Plantilla de variables de entorno
-├── main.py                   # Punto de entrada unificado para CLI e interactivo
-├── requirements.txt          # Dependencias mínimas del proyecto
-├── src/
-│   ├── config.py             # Carga y validación tipada de configuración (.env)
-│   ├── cli/
-│   │   ├── __init__.py       # Exporta run_interactive_cli y build_cli_parser
-│   │   ├── interactive.py   # Controlador interactivo en tiempo real (WASD / Flechas / 1,2,3)
-│   │   └── parser.py        # Definición de comandos y opciones con argparse
-│   ├── onvif/
-│   │   ├── __init__.py       # Exporta OnvifClient, OnvifError, etc.
-│   │   ├── client.py         # Cliente HTTP SOAP con manejo de errores de red y auth
-│   │   ├── exceptions.py     # Jerarquía de excepciones (OnvifAuthError, OnvifNetworkError)
-│   │   └── security.py       # Generador de cabeceras WS-Security (Digest SHA-1, Nonce, Timestamp)
-│   └── ptz/
-│       ├── __init__.py       # Exporta PTZService, SpeedMode, Direction, etc.
-│       ├── constants.py      # Enums, constantes SOAP (PT4S) y presets de velocidad
-│       └── service.py        # Métodos de alto nivel: move(), move_step(), stop(), get_status()
-└── tests/
-    ├── test_cli.py           # Pruebas unitarias del CLI y modo interactivo
-    ├── test_config.py        # Pruebas de carga y defaults de configuración
-    ├── test_onvif.py         # Pruebas de cliente SOAP y autenticación WSSE
-    └── test_ptz.py           # Pruebas de lógica de movimiento PTZ y velocidad
+├── apps/
+│   ├── dashboard/               # Frontend React 19 + CSS Modules (Puerto 3000)
+│   │   ├── src/components/      # VideoViewport, DPad, MediaToolbar, Header, InfoPanel
+│   │   └── src/hooks/           # usePTZCommand, useKeyboardPTZ, useCameraInfo
+│   └── camera-api/              # Backend Fastify + TypeScript (Puerto 8000)
+│       ├── src/onvif/           # Cliente SOAP, WS-Security, liveness pasivo
+│       ├── src/ptz/             # Servicio PTZ con buffers seguros inter-request >=120ms
+│       ├── src/routes/          # Endpoints REST: /api/ptz, /api/stream, /api/audio, etc.
+│       └── src/stream/          # MJPEGBroadcaster multiplexado y snapshot service
+├── libs/
+│   └── shared/                  # Contratos y tipos TypeScript compartidos (@camera/shared)
+├── tools/
+│   └── python_cli/              # CLI interactiva de consola (main.py y 57 tests pytest)
+├── docs/
+│   └── FINDINGS.md              # Auditoría técnica exhaustiva de hardware y roadmap
+├── package.json                 # Scripts pnpm unificados (dev, build, lint, test)
+├── pnpm-workspace.yaml
+└── nx.json
 ```
 
 ### Invariantes Críticos del Hardware/Firmware
-- **Timeout ONVIF XML**: El firmware de las cámaras exige un atributo `Timeout` mayor o igual a 3.6 segundos (configurado a `PT4S` en las peticiones SOAP de movimiento continuo); valores inferiores son ignorados por la cámara.
-- **Micro-pasos por Software**: Como el firmware continúa moviendo el motor durante el timeout si no recibe una orden explícita, `PTZService` implementa pulsos temporizados automáticos (`auto_stop`) enviando la orden `Stop` tras la duración calibrada de cada preset.
+- **Daemon ONVIF Monohilo (Puerto 8899):** La cámara ejecuta un daemon monohilo que cierra los sockets TCP inmediatamente (`Connection: close`). El backend utiliza `agent: false` para evitar reutilización conflictiva de conexiones HTTP que provocaban errores `ECONNREFUSED`.
+- **Buffer de Seguridad Inter-peticiones (>= 120ms):** El servicio PTZ encola y espacia las solicitudes consecutivas para no saturar el chip de la cámara.
+- **Timeout ONVIF XML (`PT4S`):** El firmware descarta peticiones con `<tt:Timeout>` inferior a 3.6s. Los micro-pasos calibrados se gestionan enviando una orden `Stop` tras la duración asignada a cada velocidad.
+- **Streaming Bajo Demanda:** Solo existe **un único subproceso FFmpeg** activo a la vez. Si ningún navegador está conectado, FFmpeg se apaga automáticamente tras 5s (tráfico de red = 0 kbps).
+- **Liveness Pasivo:** El estado de conexión se verifica pasivamente mediante la recepción de cuadros de video y fallback a ping ICMP a nivel de kernel, eliminando sondeos agresivos a puertos de usuario.
 
 ---
 
 ## ⚙️ Instalación y Requisitos
 
 ### Requisitos Previos
-- Linux (probado en Fedora / Ubuntu / Debian)
-- Python 3.10 o superior (compatible con Python 3.14+)
+- **Sistema Operativo:** Linux (Ubuntu, Debian, Fedora, Arch) o macOS
+- **Node.js:** v20 o superior
+- **Gestor de Paquetes:** `pnpm` (v9 o superior)
+- **FFmpeg:** Instalado en el sistema (`sudo apt install ffmpeg` o equivalente)
+- **Python:** 3.10+ (opcional, solo necesario para las herramientas de consola en `tools/python_cli`)
 - Cámara IP conectada a la misma red local (ej. `192.168.1.77`)
 
 ### Pasos de Instalación
 
-1. **Clonar o ubicarse en el directorio del proyecto:**
+1. **Instalar dependencias del Monorepo:**
    ```bash
-   cd /home/crhis/.gemini/antigravity/scratch/camera_ptz
+   pnpm install
    ```
 
-2. **Crear y activar el entorno virtual:**
+2. **Configurar variables de entorno (`.env`):**
+   Copia las plantillas `.env.example` en la raíz y en el backend:
    ```bash
-   python3 -m venv venv
-   source venv/bin/activate
+   cp apps/camera-api/.env.example apps/camera-api/.env
+   cp .env.example tools/python_cli/.env
    ```
 
-3. **Instalar dependencias:**
-   ```bash
-   pip install -r requirements.txt
+   Edita los archivos con las credenciales y la IP de tu cámara:
+   ```env
+   CAMERA_IP=192.168.1.77
+   CAMERA_ONVIF_PORT=8899
+   CAMERA_RTSP_PORT=554
+   CAMERA_USER=admin
+   CAMERA_PASS=admin123
+   CAMERA_RTSP_PASS=123456
    ```
 
 ---
 
-## 🔧 Configuración (`.env`)
+## 🚀 Comandos del Monorepo
 
-Copia la plantilla `.env.example` y crea tu archivo `.env`:
+El proyecto cuenta con scripts unificados en la raíz gestionados con `pnpm` y `nx`:
 
-```bash
-cp .env.example .env
-```
-
-Edita `.env` con los parámetros de red y credenciales de tu cámara:
-
-```env
-# Configuración de Red
-CAMERA_IP=192.168.1.77
-CAMERA_ONVIF_PORT=8899
-CAMERA_RTSP_PORT=554
-
-# Credenciales de Autenticación
-CAMERA_USER=admin
-CAMERA_PASS=admin123
-CAMERA_RTSP_PASS=123456
-
-# Configuración PTZ
-PTZ_PROFILE_TOKEN=profile_0
-PTZ_DEFAULT_SPEED=0.15
-PTZ_DEFAULT_DURATION=0.4
-```
-
-> **Nota:** La contraseña web ONVIF (`CAMERA_PASS`) puede diferir de la contraseña de transmisión RTSP (`CAMERA_RTSP_PASS`) según la configuración de fábrica de la cámara.
+| Comando | Descripción |
+| :--- | :--- |
+| **`pnpm dev`** | Inicia concurrentemente el backend Fastify (`:8000`) y el Dashboard React (`:3000`). |
+| **`pnpm lint`** | Ejecuta la verificación estricta de código con ESLint y `eslint-plugin-sonarjs`. |
+| **`pnpm lint:fix`** | Corrige automáticamente problemas de formato y reglas de linteo. |
+| **`pnpm --filter camera-api test`** | Ejecuta las pruebas unitarias y de integración de la API Fastify con Vitest. |
+| **`pnpm test:python`** | Ejecuta la suite de 57 pruebas unitarias de la CLI en Python con `pytest`. |
+| **`pnpm --filter dashboard build`** | Compila la aplicación web frontend para producción con TypeScript y Vite. |
 
 ---
 
-## 📺 Visualización en Tiempo Real con VLC
+## 🖥️ Panel de Control Web (`apps/dashboard`)
 
-Para ver la transmisión de video en vivo mientras operas el motor PTZ:
+Una vez iniciado `pnpm dev`, accede al panel desde cualquier navegador de tu red local:
+```text
+http://localhost:3000   (o http://<IP_DE_TU_PC>:3000 desde un móvil o tablet)
+```
 
-- **URL del stream RTSP:**
-  ```text
-  rtsp://admin:123456@192.168.1.77:554/live/ch0
-  ```
-
-- **Ejecutar VLC desde la terminal (con baja latencia):**
-  ```bash
-  vlc --network-caching=300 "rtsp://admin:123456@192.168.1.77:554/live/ch0"
-  ```
+### Características de la Interfaz Web:
+* **Streaming de Video de Baja Latencia:** Transmisión continua mediante HTTP multipart MJPEG multiplexado con reconexión automática.
+* **Conmutación en Caliente de Canales:**
+  * **2K HD (2304x1296):** Máxima nitidez para vigilancia detallada (~741 kbps).
+  * **360p Fluido (640x360):** Ahorro del 68% de ancho de banda (~238 kbps), ideal para redes débiles.
+* **Audio Ambiental en Vivo:** Reproducción con HTML5 `<audio>` sincronizada con el micrófono ambiental de la cámara (G.711A transcodificado a MP3).
+* **Control PTZ Suave:**
+  * **D-Pad Visual:** Cruceta táctil con `PointerEvents` (`setPointerCapture`) para control gradual sin pérdidas de foco.
+  * **Botón STOP de Emergencia:** Detiene cualquier movimiento en curso.
+  * **Selector de Velocidad:** Modos `Suave` (0.15x), `Normal` (0.35x) y `Rápido` (0.75x).
+* **Atajos de Teclado:**
+  * `W` o `↑`: Mover Arriba
+  * `S` o `↓`: Mover Abajo
+  * `A` o `←`: Mover Izquierda
+  * `D` o `→`: Mover Derecha
+  * `1`, `2`, `3`: Cambiar velocidad (Gentle / Normal / Fast)
+  * `Espacio`: Parada inmediata (STOP)
+* **Descarga Instantánea de Fotos 2K:** Botón `[📸 Foto 2K]` que extrae un fotograma JPEG nativo de alta resolución sin degradación.
+* **Detección de Conexión Pasiva:** Monitorea la disponibilidad de la cámara sin saturar los puertos de usuario ni provocar reinicios de watchdog.
 
 ---
 
-## 🚀 Uso del CLI Unificado (`main.py`)
+## 🐍 Herramientas de Consola en Python (`tools/python_cli`)
 
-El archivo `main.py` proporciona una interfaz de comandos unificada:
+Se conserva el controlador modular en Python como suite de rescate y depuración:
 
-### 1. Ver Ayuda General
 ```bash
-python main.py --help
+cd tools/python_cli
+source venv/bin/activate
 ```
 
-### 2. Consultar Información y URL RTSP
-Muestra los parámetros de red, endpoints SOAP y comando VLC:
-```bash
-python main.py info
-```
-Para mostrar las contraseñas sin asteriscos:
-```bash
-python main.py info --plain
-```
-
-### 3. Consultar Estado PTZ de la Cámara
-Verifica si el motor está libre o en movimiento:
-```bash
-python main.py status
-```
-
-### 4. Mover la Cámara
-Mueve la cámara en una dirección (`up`, `down`, `left`, `right`).
-
-- **Movimiento suave por defecto (GENTLE: vel=0.15, dur=0.4s):**
-  ```bash
-  python main.py move left
-  ```
-
-- **Especificando un preset de velocidad (`gentle`, `normal`, `fast`):**
-  ```bash
-  python main.py move up --speed normal
-  python main.py move right --speed fast
-  ```
-
-- **Especificando velocidad numérica y duración personalizada:**
-  ```bash
-  python main.py move down --speed 0.5 --duration 1.2
-  ```
-
-### 5. Detener el Motor (STOP)
-Envía la orden inmediata de parada:
-```bash
-python main.py stop
-```
-
-### 6. Controlar el Flash / Luces LED (`light`)
-Enciende o apaga el flash / reflector LED o la luz infrarroja de la cámara:
-```bash
-# Encender todas las luces / reflector blanco
-python main.py light on
-
-# Apagar el flash / luces
-python main.py light off
-
-# Controlar específicamente luz blanca (reflector) o infrarroja (IR)
-python main.py light on --type white
-python main.py light off --type ir
-```
-
-### 7. Comandos Auxiliares ONVIF (`aux`)
-Envía comandos auxiliares directos declarados por el firmware de la cámara:
-```bash
-python main.py aux "tt:Wlamp|On"
-python main.py aux "tt:Irlamp|Off"
-```
-
----
-
-## 🎮 Modo Interactivo en Tiempo Real
-
-El modo interactivo permite controlar la orientación de la cámara directamente desde el teclado sin pulsar `Enter` en cada orden:
-
+### 1. Modo Interactivo en Tiempo Real
+Controla la cámara directamente desde la terminal con las teclas `WASD`:
 ```bash
 python main.py interactive
 ```
 
-### Controles de Teclado
-
-| Tecla / Combinación | Acción | Descripción |
-| :--- | :--- | :--- |
-| **`W`** o **`↑`** (Flecha Arriba) | Mover ARRIBA | Pulso de movimiento vertical ascendente |
-| **`S`** o **`↓`** (Flecha Abajo) | Mover ABAJO | Pulso de movimiento vertical descendente |
-| **`A`** o **`←`** (Flecha Izquierda) | Mover IZQUIERDA | Pulso de giro horizontal a la izquierda |
-| **`D`** o **`→`** (Flecha Derecha) | Mover DERECHA | Pulso de giro horizontal a la derecha |
-| **`1`** | Modo **GENTLE** (0.15x) | Micro-movimientos muy suaves (vel=0.15, dur=0.4s) |
-| **`2`** | Modo **NORMAL** (0.35x) | Movimiento estándar (vel=0.35, dur=0.8s) |
-| **`3`** | Modo **FAST** (0.75x) | Desplazamientos rápidos (vel=0.75, dur=1.5s) |
-| **`F`** | **Flash / Luz** | Alterna (toggle) encendido / apagado del flash en vivo |
-| **`Espacio`** | **STOP** | Detiene de inmediato cualquier movimiento |
-| **`Q`** o **`Ctrl+C`** | Salir | Restaura de forma segura el modo de la terminal |
-
-> **Seguridad de la Terminal:** El controlador utiliza `termios` y `tty` en Linux y asegura la restauración del modo canónico de la terminal bajo cualquier circunstancia mediante bloques `finally`.
-
----
-
-## 🧪 Pruebas Automatizadas
-
-El proyecto cuenta con una cobertura completa de pruebas unitarias implementadas con `pytest`:
-
+### 2. Comandos CLI Directos
 ```bash
-# Ejecutar todas las pruebas del proyecto
-pytest tests/ -v
+# Consultar parámetros y URLs RTSP
+python main.py info
+
+# Mover la cámara con velocidad suave
+python main.py move left --speed gentle
+
+# Detener el motor
+python main.py stop
+
+# Tomar una foto instantánea
+python main.py snapshot
 ```
 
-Las suites cubren:
-- **`tests/test_config.py`**: Carga de configuración desde `.env`, variables del sistema y defaults.
-- **`tests/test_onvif.py`**: Cabeceras WS-Security, Digest SHA-1, Nonces y manejo de respuestas SOAP.
-- **`tests/test_ptz.py`**: Construcción de payloads `ContinuousMove`, clamping de velocidad y auto-stop.
-- **`tests/test_cli.py`**: Argument parser, subcomandos CLI, modo interactivo, atajos y restauración de terminal.
+---
+
+## 🔍 Auditoría Técnica y Roadmap
+
+Para un análisis a nivel de silicio del hardware de la cámara (Jooan JA-A1A / SoC Novatek), codecs RTSP, eventos de movimiento ONVIF, comportamiento crepuscular LDR y catálogo de nuevas features web, consulta:
+- 📖 [**docs/FINDINGS.md**](docs/FINDINGS.md)
 
 ---
 
-## 🔍 Auditoría del Hardware y Roadmap
+## 📄 Reglas de Desarrollo y Calidad
 
-Para un análisis exhaustivo del hardware de la cámara (Jooan JA-A1A / SoC Novatek), codecs RTSP, detección de movimiento ONVIF, comportamiento del sensor crepuscular y roadmap de nuevas features, consulta el documento:
-- 📖 [**docs/FINDINGS.md**](file:///home/crhis/.gemini/antigravity/scratch/camera_ptz/docs/FINDINGS.md)
-
----
-
-## 📄 Licencia
-
-Código desarrollado para el control de dispositivos ONVIF PTZ de código abierto.
+El proyecto exige el cumplimiento estricto de las directrices documentadas en [AGENTS.md](AGENTS.md):
+- **Linteo Obligatorio:** Antes de finalizar cualquier tarea, `pnpm lint` debe pasar con 0 errores y 0 advertencias de SonarJS.
+- **Frontend Sin Dependencias Externas:** 100% CSS Modules + CSS Variables nativas. Cero bibliotecas de terceros para estilos o red.
+- **Integridad de Pruebas:** Todas las suites de Fastify Vitest y Python Pytest deben mantenerse en verde.

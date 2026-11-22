@@ -3,52 +3,60 @@
 **Dispositivo Analizado:** Cámara de Seguridad IP Jooan JA-A1A (SoC Novatek NVT)  
 **Dirección IP:** `192.168.1.77` | **MAC:** `e8:f4:94:xx:xx:xx` (AltoBeam Inc.)  
 **Versión de Firmware:** `05.02.31.72` (Build 5.2.0)  
-**Puertos Abiertos:** 80 (HTTP), 443 (HTTPS), 554 (RTSP), 8899 (ONVIF), 3702 (WS-Discovery UDP), 9898 y 24569 (Daemons propietarios CAM720)  
+**Puertos Abiertos:** 80 (HTTP GoAhead), 443 (HTTPS), 554 (RTSP Live555), 8899 (ONVIF Daemon monohilo), 3702 (WS-Discovery UDP), 9898 y 24569 (Daemons propietarios CAM720)  
 **Credenciales:** ONVIF/Web: `admin` / `admin123` | RTSP: `admin` / `123456`  
+**Arquitectura Actual:** Nx Monorepo (`apps/dashboard` en React 19 + `apps/camera-api` en Fastify + `libs/shared` + `tools/python_cli`)
 
 ---
 
 ## 📑 Índice de Contenidos
-1. [Resumen Ejecutivo de Capacidades](#1-resumen-ejecutivo-de-capacidades)
-2. [Hallazgos Técnicos Detallados](#2-hallazgos-técnicos-detallados)
+1. [Resumen Ejecutivo de Capacidades y Estado de Implementación](#1-resumen-ejecutivo-de-capacidades-y-estado-de-implementación)
+2. [Hallazgos Técnicos e Invariantes Críticos del Hardware](#2-hallazgos-técnicos-e-invariantes-críticos-del-hardware)
    - [2.1 Flujos de Video y Audio (RTSP)](#21-flujos-de-video-y-audio-rtsp)
-   - [2.2 Movimiento PTZ y Presets](#22-movimiento-ptz-y-presets)
-   - [2.3 Detección de Movimiento y Eventos ONVIF (Gran Descubrimiento)](#23-detección-de-movimiento-y-eventos-onvif-gran-descubrimiento)
+   - [2.2 Movimiento PTZ, Sockets y Limitaciones de Hardware](#22-movimiento-ptz-sockets-y-limitaciones-de-hardware)
+   - [2.3 Detección de Movimiento y Eventos ONVIF](#23-detección-de-movimiento-y-eventos-onvif)
    - [2.4 Iluminación, Flash y Sensor Fotosensible (LDR)](#24-iluminación-flash-y-sensor-fotosensible-ldr)
    - [2.5 Servidor Web GoAhead y Utilidades Internas](#25-servidor-web-goahead-y-utilidades-internas)
    - [2.6 Descubrimiento por Red (WS-Discovery)](#26-descubrimiento-por-red-ws-discovery)
-3. [Catálogo de Nuevas Features para el Proyecto](#3-catálogo-de-nuevas-features-para-el-proyecto)
-   - [F1: Monitor de Detección de Movimiento en Tiempo Real](#feature-1-monitor-de-detección-de-movimiento-en-tiempo-real-motion-listener)
-   - [F2: Capturador Rápido de Instantáneas (Snapshots)](#feature-2-capturador-rápido-de-instantáneas-snapshots)
+3. [Catálogo de Features: Evaluación de Viabilidad y Estado](#3-catálogo-de-features-evaluación-de-viabilidad-y-estado)
+   - [F1: Monitor de Detección de Movimiento ONVIF](#feature-1-monitor-de-detección-de-movimiento-onvif-motion-listener)
+   - [F2: Capturador Rápido de Instantáneas (Snapshots) [IMPLEMENTADA]](#feature-2-capturador-rápido-de-instantáneas-snapshots-implementada)
    - [F3: Grabador Local de Clips de Video MP4](#feature-3-grabador-local-de-clips-de-video-mp4)
    - [F4: Presets Lógicos / Puntos de Guardia por Software](#feature-4-presets-lógicos--puntos-de-guardia-por-software)
    - [F5: Modo Patrulla / Ronda Automática](#feature-5-modo-patrulla--ronda-automática-auto-patrol)
-   - [F6: Autodescubrimiento de Cámara por Red (WS-Discovery)](#feature-6-autodescubrimiento-de-cámaras-por-red-ws-discovery)
-   - [F7: Conmutación Mainstream / Substream](#feature-7-conmutación-mainstream--substream-de-bajo-consumo)
-   - [F8: Utilidad de Reinicio Remoto de la Cámara](#feature-8-utilidad-de-reinicio-remoto-de-la-cámara)
-4. [Priorización y Próximos Pasos Recomendados](#4-priorización-y-próximos-pasos-recomendados)
+   - [F6: Autodescubrimiento por Red (WS-Discovery)](#feature-6-autodescubrimiento-de-cámaras-por-red-ws-discovery)
+   - [F7: Conmutación Mainstream / Substream [IMPLEMENTADA]](#feature-7-conmutación-mainstream--substream-de-bajo-consumo-implementada)
+   - [F8: Utilidad de Reinicio Remoto de la Cámara](#feature-8-utilidad-de-reinicio-remoto-de-la-cámara-reboot)
+4. [Nuevas Features Potenciadas por el Entorno Web / Navegador](#4-nuevas-features-potenciadas-por-el-entorno-web--navegador)
+   - [F9: Zoom Digital Suave en Pantalla (GPU Canvas/CSS)](#feature-9-zoom-digital-suave-en-pantalla-gpu-canvascss)
+   - [F10: Grabación Directa en el Cliente (MediaRecorder API)](#feature-10-grabación-directa-en-el-cliente-html5-mediarecorder-api)
+   - [F11: Alertas y Chime Web por Movimiento (Web Notifications & Audio)](#feature-11-alertas-y-chime-web-por-movimiento-web-notifications--audio)
+   - [F12: Modo Imagen en Imagen (Picture-in-Picture)](#feature-12-modo-imagen-en-imagen-pip)
+   - [F13: Gestos Táctiles Directos sobre el Video (Mobile & Tablet UX)](#feature-13-gestos-táctiles-directos-sobre-el-video-mobile--tablet-ux)
+   - [F14: Modo Privacidad / Standby (Apagado de Streaming)](#feature-14-modo-privacidad--standby-apagado-de-streaming)
+5. [Hoja de Ruta Recomendada (Roadmap Priorizado)](#5-hoja-de-ruta-recomendada-roadmap-priorizado)
 
 ---
 
-## 1. Resumen Ejecutivo de Capacidades
+## 1. Resumen Ejecutivo de Capacidades y Estado de Implementación
 
-Tras una prospección integral y automatizada con subagentes independientes en vivo sobre el hardware real, se obtuvo la siguiente matriz de compatibilidad:
+Tras una prospección integral sobre el hardware físico y el posterior desarrollo del stack fullstack en **Nx Monorepo**, se consolida la siguiente matriz:
 
-| Componente / Servicio | Protocolo / Endpoint | Estado | Diagnóstico y Comportamiento |
-| :--- | :--- | :---: | :--- |
-| **Video Principal (Main Stream)** | RTSP (`/live/ch0`) | **100% Funcional** | 2304x1296 (3MP / 2K) @ 15fps, H.264 High Profile, ~677 kbps. |
-| **Video Secundario (Sub Stream)** | RTSP (`/live/ch00_1`) | **100% Funcional** | 640x360 @ 15fps, H.264, ~174 kbps. Ahorro de 68% de ancho de banda. |
-| **Audio Entrante (Micrófono)** | RTSP trackID=2 | **100% Funcional** | G.711 PCM A-law, 8000 Hz, mono, 64 kbps. Audio nítido y sincronizado. |
-| **Audio Saliente (Two-Way Talk)** | RTSP Backchannel / HTTP | **No Soportado** | Live555 y ONVIF DeviceIO declaran `AudioOutputs=0`. Sin altavoz en red. |
-| **Control de Movimiento PTZ** | ONVIF `/onvif/Ptz` | **100% Funcional** | `ContinuousMove` + `Stop`. Requiere `Timeout="PT4S"` en firmware. |
-| **Detección de Movimiento** | ONVIF `/onvif/Events` | **100% Funcional** | `PullPointSubscription` emite eventos `MotionAlarm` y `CellMotionDetector`. |
-| **Instantáneas (Snapshots)** | HTTP CGI (`net_jpeg.cgi`) | **Roto en Firmware** | ONVIF devuelve `net_jpeg.cgi`, pero GoAhead responde HTTP 500. Se soluciona al 100% extrayendo frames vía RTSP/FFmpeg. |
-| **Presets de Cámara (PTZ)** | ONVIF `/onvif/Ptz` | **No Soportado** | `SetPreset` rechazado con `ter:ActionNotSupported`. Viable solo como preset lógico por software. |
-| **Posición y Odometría** | ONVIF `GetStatus` | **Dummy** | Retorna siempre `x="0.0" y="0.0"`. Motores paso a paso sin encoder físico. |
-| **Iluminación / Flash LED** | ONVIF `AuxiliaryCommand` | **Stub / LDR** | `AuxiliaryResponse` vacía. Los LEDs se gobiernan por la fotorresistencia física (LDR) frontal. |
-| **Grabación en Micro-SD** | ONVIF `/onvif/Recording` | **No Soportado** | ONVIF Profile G ausente (`StorageTypesSupported="nothing"`). Gestionado solo por la app móvil. |
-| **Descubrimiento de Red** | WS-Discovery UDP (3702) | **100% Funcional** | Responde a sondeos Unicast y Multicast `239.255.255.250`. |
-| **Reinicio Remoto** | HTTP `/goform/reboot` | **100% Funcional** | Reinicia físicamente el dispositivo en 25-30 segundos. |
+| Componente / Servicio | Protocolo / Endpoint | Estado Hardware | Estado en Software | Diagnóstico y Comportamiento |
+| :--- | :--- | :---: | :---: | :--- |
+| **Video Principal (2K)** | RTSP (`/live/ch0`) | **100% Funcional** | **OPERATIVO** | 2304x1296 @ 15fps, H.264 High Profile, ~677 kbps. Transmitido vía Fastify MJPEG multiplexado. |
+| **Video Secundario (360p)** | RTSP (`/live/ch00_1`) | **100% Funcional** | **OPERATIVO** | 640x360 @ 15fps, H.264, ~174 kbps. Ahorro de 68% de ancho de banda. Conmutable con 1 clic. |
+| **Audio Ambiental (Mic)** | RTSP trackID=2 | **100% Funcional** | **OPERATIVO** | G.711 PCM A-law a 8000 Hz transcodificado a MP3 en vivo por Fastify y reproducido en HTML5 `<audio>`. |
+| **Instantáneas (Snapshots)** | RTSP / FFmpeg | **100% Funcional** | **OPERATIVO** | GoAhead `net_jpeg.cgi` falla (HTTP 500); resuelto extrayendo frames en memoria vía FFmpeg en `/api/snapshot`. |
+| **Control PTZ Suave** | ONVIF `/onvif/Ptz` | **100% Funcional** | **OPERATIVO** | Micro-pasos calibrados (Gentle 0.15x, Normal 0.35x, Fast 0.75x) con auto-stop y `Connection: close` en HTTP nativo. |
+| **Detección Liveness** | ICMP + Frames | **100% Funcional** | **OPERATIVO** | Detección pasiva sin consumo de red (frames activos) con fallback a ICMP kernel-level para proteger el puerto 8899. |
+| **Detección de Movimiento** | ONVIF `/onvif/Events` | **100% Funcional** | **Pendiente** | Soporta `PullPointSubscription` con `MotionAlarm` y `CellMotionDetector`. Listo para puente SSE. |
+| **Reinicio Remoto** | HTTP `/goform/reboot` | **100% Funcional** | **Pendiente** | Ejecuta reinicio físico en 25-30s. Validado en GoAhead con hash MD5 de credencial. |
+| **Audio Saliente (Two-Way)** | RTSP / ONVIF | **No Soportado** | **Descartado** | Firmware declara `AudioOutputs=0`. No existe altavoz en red. |
+| **Presets de Cámara (PTZ)** | ONVIF `/onvif/Ptz` | **No Soportado** | **Eval. Lógica** | `SetPreset` devuelve `ActionNotSupported`. Requiere emulación por software con deriva mecánica. |
+| **Posición y Odometría** | ONVIF `GetStatus` | **Dummy** | **Invariable** | Retorna siempre `0.0, 0.0`. Motores paso a paso sin encoder físico. |
+| **Iluminación / Flash LED** | ONVIF `AuxiliaryCommand` | **Stub / LDR** | **Documentado** | Los LEDs se gobiernan por la fotorresistencia física (LDR) frontal. |
+| **Grabación en Micro-SD** | ONVIF Profile G | **No Soportado** | **Descartado** | `StorageTypesSupported="nothing"`. Solo accesible por app móvil propietaria. |
 
 ---
 
@@ -110,136 +118,130 @@ El puerto 80 ejecuta un servidor GoAhead embebido que responde a consultas auten
 
 ---
 
-## 3. Catálogo de Nuevas Features para el Proyecto
+## 3. Catálogo de Features: Evaluación de Viabilidad y Estado
 
-Con base en la evidencia técnica obtenida, se propone el siguiente roadmap de funcionalidades modulares para expandir el proyecto `camera_ptz`:
-
----
-
-### Feature 1: Monitor de Detección de Movimiento en Tiempo Real (`motion-listener`)
-* **Descripción:** Un servicio que suscribe un canal ONVIF `PullPointSubscription` y escucha eventos en vivo. Al detectar movimiento, ejecuta una acción configurada (ej. registrar en log, emitir un sonido o tomar una foto instantánea).
-* **Comando CLI propuesto:**
-  ```bash
-  python main.py motion --snapshot --alert
-  ```
-* **Arquitectura:**
-  - Nuevo módulo `src/events/listener.py`.
-  - Bucle de sondeo `PullMessages` no bloqueante con timeout de 5 segundos.
-  - Callback de evento que se dispara cuando `IsMotion == True`.
+A continuación se evalúa el estado real y viabilidad técnica de las funcionalidades originalmente catalogadas para la CLI de Python tras la transición al ecosistema web del Monorepo Nx:
 
 ---
 
-### Feature 2: Capturador Rápido de Instantáneas (`snapshots`)
-* **Descripción:** Permite capturar fotos instantáneas en alta resolución (2K) directamente desde la línea de comandos o mediante la tecla `C` en el modo interactivo.
-* **Comandos CLI propuestos:**
-  ```bash
-  # Captura en resolución completa (2304x1296)
-  python main.py snapshot
+### Feature 1: Monitor de Detección de Movimiento ONVIF (`motion-listener`)
+* **Estado:** Pendiente de integración.
+* **Viabilidad Técnica:** **ALTA**.
+* **Arquitectura para Entorno Web:**
+  - Fastify suscribe el canal ONVIF `PullPointSubscription` con un bucle no bloqueante cada 2 segundos.
+  - Expone un canal de **Server-Sent Events (SSE)** en `/api/events/motion`.
+  - El dashboard web en React reacciona en tiempo real activando alertas visuales y sonoras en el navegador.
 
-  # Guardar con nombre específico en un directorio
-  python main.py snapshot --output capturas/sala.jpg
+---
 
-  # Captura rápida desde el substream liviano
-  python main.py snapshot --sub
-  ```
-* **Integración en modo interactivo:**
-  - Pulsar la tecla **`C`** para tomar una captura instantánea mientras se navega con el teclado.
+### Feature 2: Capturador Rápido de Instantáneas (Snapshots) [IMPLEMENTADA]
+* **Estado:** **100% OPERATIVA**.
+* **Implementación:** Endpoint Fastify `GET /api/snapshot?channel=main|sub` respaldado por `apps/camera-api/src/stream/snapshot-service.ts`.
+* **Interfaz:** Botón `[📸 Foto 2K]` en `MediaToolbar.tsx` que descarga automáticamente una imagen JPEG en resolución nativa (2304x1296) directamente al almacenamiento del usuario.
 
 ---
 
 ### Feature 3: Grabador Local de Clips de Video MP4 (`record`)
-* **Descripción:** Graba fragmentos de video con audio sincronizado de duración especificada (ej. 10 segundos) o bajo demanda, utilizando FFmpeg con copia directa de video y audio AAC (0% impacto de CPU).
-* **Comandos CLI propuestos:**
-  ```bash
-  # Graba un clip de 10 segundos en MP4
-  python main.py record --duration 10 --output clips/evento.mp4
-
-  # Grabar continuamente hasta pulsar Ctrl+C
-  python main.py record --output clips/en_vivo.mp4
-  ```
+* **Estado:** Pendiente.
+* **Viabilidad Técnica:** **MUY ALTA**.
+* **Diseño:**
+  - **En Backend:** Endpoint `POST /api/record/start` que lanza FFmpeg con `-c:v copy -c:a aac` (0% impacto de CPU) para empaquetar clips de 10s o 30s en disco.
+  - **En Frontend (Alternativa ligera):** Grabación directa en el cliente mediante la API nativa de HTML5 `MediaRecorder` sobre el stream activo, sin saturar el almacenamiento del servidor.
 
 ---
 
 ### Feature 4: Presets Lógicos / Puntos de Guardia por Software
-* **Descripción:** Dado que el firmware bloquea `SetPreset` en ONVIF, se implementa un **sistema de presets virtuales gestionado por el cliente**. El sistema calibra secuencias temporizadas de micro-pasos (ej. "Punto Puerta": 3 pasos a la izquierda + 1 paso arriba) y permite volver a la posición con un solo comando.
-* **Comandos CLI propuestos:**
-  ```bash
-  # Guardar la posición actual en un archivo local de presets (presets.json)
-  python main.py preset save "puerta_principal"
-
-  # Ir a la posición guardada
-  python main.py preset goto "puerta_principal"
-
-  # Listar presets guardados
-  python main.py preset list
-  ```
+* **Estado:** Evaluada.
+* **Viabilidad Técnica:** **MEDIA CON ADVERTENCIA DE DERIVA (DRIFT)**.
+* **Limitación física:** La cámara responde siempre `0.0, 0.0` y rechaza `SetPreset`. Calibrar movimientos cronometrados por software (ej. 3 segundos a la izquierda) acumula holgura y deslizamiento mecánico progresivo tras múltiples giros.
+* **Recomendación:** Implementar como atajos de movimiento relativo (ej. "Girar 90°", "Barrido Rápido") en lugar de posiciones absolutas de seguridad garantizadas.
 
 ---
 
 ### Feature 5: Modo Patrulla / Ronda Automática (`auto-patrol`)
-* **Descripción:** Realiza un barrido continuo o cíclico automático de vigilancia (ej. giro izquierda -> pausa de 5s -> giro derecha -> pausa de 5s), útil para vigilar una habitación completa sin intervención humana.
-* **Comandos CLI propuestos:**
-  ```bash
-  # Iniciar patrulla suave de vaivén horizontal
-  python main.py patrol --cycles 5 --pause 3.0
-
-  # Patrulla entre presets guardados
-  python main.py patrol --presets "puerta,ventana,pasillo"
-  ```
+* **Estado:** Evaluada.
+* **Viabilidad Técnica:** **MEDIA-BAJA (Riesgo de desgaste mecánico y saturación)**.
+* **Advertencia:** El movimiento continuo en vaivén desgasta rápidamente los engranajes plásticos de la cámara y puede congelar el microcódigo ONVIF si los comandos se solapan.
+* **Recomendación:** Solo admisible con pausas largas (mínimo 20-30s estacionada en cada punto) y con un temporizador de auto-apagado de patrulla (máximo 5 minutos activo).
 
 ---
 
 ### Feature 6: Autodescubrimiento de Cámaras por Red (`ws-discovery`)
-* **Descripción:** Envía un paquete UDP de sondeo WS-Discovery a la subred para detectar automáticamente la IP, puertos y fabricante de cualquier cámara conectada, permitiendo autoconfigurar el archivo `.env` sin necesidad de escaneos manuales con `nmap` o `arp`.
-* **Comando CLI propuesto:**
-  ```bash
-  python main.py discover
-  ```
-* **Salida esperada:**
-  ```text
-  [+] 1 cámara detectada en la red local:
-      - IP: 192.168.1.77 (NVT JA-A1A)
-      - ONVIF: http://192.168.1.77:8899/onvif/device_service
-      - MAC: e8:f4:94:xx:xx:xx
-  ```
+* **Estado:** Evaluada.
+* **Viabilidad Técnica:** **MEDIA (Baja prioridad)**.
+* **Diagnóstico:** Responde a UDP 3702, pero en redes con IP fija o reserva DHCP para la cámara, aporta poco valor en el día a día una vez configurado el archivo `.env`.
 
 ---
 
-### Feature 7: Conmutación Mainstream / Substream de Bajo Consumo
-* **Descripción:** Añade la opción de seleccionar el perfil de streaming secundario (`/live/ch00_1`) para reducir el ancho de banda a solo 238 kbps.
-* **Comandos propuestos:**
-  ```bash
-  # Muestra el comando de VLC listo para el substream liviano
-  python main.py info --sub
-
-  # Ejecutar VLC directamente en modo de baja latencia
-  python main.py view --sub
-  ```
+### Feature 7: Conmutación Mainstream / Substream de Bajo Consumo [IMPLEMENTADA]
+* **Estado:** **100% OPERATIVA**.
+* **Implementación:** Endpoint `POST /api/stream/switch` conmutando el proceso único de FFmpeg entre `/live/ch0` y `/live/ch00_1`.
+* **Interfaz:** Selector visual en `MediaToolbar.tsx` que permite alternar con 1 clic entre **2K HD** (~741 kbps) y **360p Fluido** (~238 kbps, ahorro del 68% de ancho de banda).
 
 ---
 
 ### Feature 8: Utilidad de Reinicio Remoto de la Cámara (`reboot`)
-* **Descripción:** Envía la solicitud al endpoint validado `/goform/reboot` para reiniciar la cámara a distancia cuando presente lentitud o tras cortes de energía, con confirmación interactiva para evitar reinicios accidentales.
-* **Comando CLI propuesto:**
-  ```bash
-  python main.py reboot
-  ```
+* **Estado:** Pendiente.
+* **Viabilidad Técnica:** **100% ALTA Y SEGURA**.
+* **Diseño:** Endpoint `POST /api/camera/reboot` enviando la orden HTTP autenticada a `/goform/reboot`.
+* **Interfaz:** Botón en `InfoPanel.tsx` con diálogo modal de confirmación ("¿Deseas reiniciar la cámara físicamente?"). Muestra un contador de 25 segundos y sondea pasivamente hasta reconectar el video automáticamente.
 
 ---
 
-## 4. Priorización y Próximos Pasos Recomendados
+## 4. Nuevas Features Potenciadas por el Entorno Web / Navegador
 
-Para continuar el desarrollo del proyecto de forma ordenada y modular, se recomienda el siguiente orden de implementación:
+Con la interfaz web en React y acceso desde computadoras, tablets y teléfonos móviles en la red local, se incorporan al catálogo las siguientes capacidades:
 
-1. **Fase 1 (Inmediata / Alto Valor Operativo):**
-   - **Feature 2 (Snapshots):** Añadir comando `main.py snapshot` y tecla `C` en modo interactivo.
-   - **Feature 7 (Substream):** Integrar la URL `/live/ch00_1` en `config.py` y `main.py info`.
-2. **Fase 2 (Seguridad y Alertas):**
-   - **Feature 1 (Detección de Movimiento):** Servicio de eventos ONVIF para alertar y tomar foto ante movimiento.
-   - **Feature 3 (Grabación de clips):** Comando `main.py record`.
-3. **Fase 3 (Automatización de Movimiento):**
-   - **Feature 4 & 5 (Presets lógicos y Patrullaje automático).**
-   - **Feature 6 (Autodescubrimiento WS-Discovery).**
+### Feature 9: Zoom Digital Suave en Pantalla (GPU Canvas/CSS)
+* **Descripción:** Dado que el sensor emite en resolución nativa de **2304x1296 (2K)** pero la pantalla lo escala, se permite realizar **Zoom Digital 2x / 4x** con doble clic, rueda del ratón o gesto de pellizco en móviles.
+* **Beneficio:** Inspección de detalles de la imagen sin mover físicamente el motor ni desgastar los engranajes mecánicos. Cero impacto en la CPU de la cámara.
+
+### Feature 10: Grabación Directa en el Cliente (HTML5 MediaRecorder API)
+* **Descripción:** Botón `[⏺ Grabar]` en el visor que captura el canvas/flujo de video y genera un archivo `.webm` o `.mp4` descargable directamente en el dispositivo del usuario.
+* **Beneficio:** Cero almacenamiento en el servidor y portabilidad total para guardar fragmentos en el celular o la computadora.
+
+### Feature 11: Alertas y Chime Web por Movimiento (Web Notifications & Audio)
+* **Descripción:** Cuando el backend detecta movimiento mediante ONVIF, el navegador:
+  1. Emite una notificación del sistema operativo (`new Notification("Movimiento detectado")`) si la pestaña está en segundo plano.
+  2. Reproduce un tono acústico sutil mediante Web Audio API (`AudioContext`).
+  3. Muestra un borde pulsante de alerta roja en el visor de video.
+
+### Feature 12: Modo Imagen en Imagen (Picture-in-Picture - PiP)
+* **Descripción:** Desacopla el video en una ventana flotante del sistema operativo mediante la API nativa de Picture-in-Picture, permitiendo vigilar mientras se trabaja en otras ventanas.
+
+### Feature 13: Gestos Táctiles Directos sobre el Video (Mobile & Tablet UX)
+* **Descripción:** Permite arrastrar el dedo (swipe) sobre la superficie del video para enviar comandos de giro proporcional a la dirección del gesto, optimizado para celulares y tablets.
+
+### Feature 14: Modo Privacidad / Standby (Apagado de Streaming)
+* **Descripción:** Botón para pausar la transmisión activa. Desconecta de inmediato FFmpeg y deja a la cámara transmitiendo 0 kbps, mostrando una cortina de privacidad en la interfaz.
 
 ---
-*Documento generado tras la prospección técnica automatizada del dispositivo 192.168.1.77.*
+
+## 5. Hoja de Ruta Recomendada (Roadmap Priorizado)
+
+```text
+[COMPLETADO]
+├── Monorepo Nx con Fastify + React + @camera/shared
+├── Transmisión de Video 2K/360p en vivo con FFmpeg multiplexado
+├── Audio ambiental en vivo (G.711A -> MP3)
+├── Control PTZ suave con calibración y teclado (WASD, flechas, 1/2/3)
+├── Descarga instantánea de fotos 2K (/api/snapshot)
+├── Detección de Liveness pasiva (sin saturar puerto 8899)
+└── Higiene de sockets y linteo estricto (ESLint + SonarJS)
+
+[SPRINT 1 - UX Web Inmediata y Utilidades de Rescate]
+├── F8: Botón de Reinicio Remoto (/api/camera/reboot) con modal de confirmación
+├── F9: Zoom Digital 2x/4x con arrastre en el visor
+└── F14: Modo Privacidad / Standby
+
+[SPRINT 2 - Alertas Inteligentes]
+├── F1: Servicio de Eventos ONVIF con puente SSE (/api/events/motion)
+└── F11: Notificaciones nativas de escritorio y timbre acústico en el navegador
+
+[SPRINT 3 - Grabación y Multimedia]
+├── F10: Grabación de video directamente en el cliente (MediaRecorder)
+└── F12: Modo Picture-in-Picture (PiP) flotante
+```
+
+---
+*Documento actualizado tras la implementación del Monorepo Nx y la prospección técnica sobre el hardware Jooan JA-A1A.*
