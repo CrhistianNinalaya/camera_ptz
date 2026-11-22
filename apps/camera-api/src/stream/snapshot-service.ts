@@ -3,9 +3,29 @@ import { getRtspUrl } from '../config';
 import { StreamChannel } from '@camera/shared';
 import { mjpegBroadcaster } from './mjpeg-broadcaster';
 
-export async function captureSnapshot(channel: StreamChannel = 'main'): Promise<Buffer> {
-  // If broadcaster is actively receiving frames on the requested channel, serve latest frame from memory
-  if (mjpegBroadcaster.getActiveChannel() === channel) {
+export function buildSnapshotFfmpegArgs(rtspUrl: string, enhanced = true): string[] {
+  const args = [
+    '-y',
+    '-loglevel', 'error',
+    '-rtsp_transport', 'tcp',
+    '-i', rtspUrl,
+    '-frames:v', '1',
+  ];
+
+  if (enhanced) {
+    args.push('-vf', 'cas=0.6');
+  }
+
+  args.push('-q:v', '2', '-f', 'image2', '-');
+  return args;
+}
+
+export async function captureSnapshot(
+  channel: StreamChannel = 'main',
+  enhanced = true
+): Promise<Buffer> {
+  // If broadcaster is actively receiving frames on the requested channel and no CAS post-processing is requested, serve from memory
+  if (!enhanced && mjpegBroadcaster.getActiveChannel() === channel) {
     const cached = mjpegBroadcaster.getLastFrame();
     if (cached && cached.length > 0) {
       return cached;
@@ -13,19 +33,9 @@ export async function captureSnapshot(channel: StreamChannel = 'main'): Promise<
   }
 
   const rtspUrl = getRtspUrl(channel);
+  const args = buildSnapshotFfmpegArgs(rtspUrl, enhanced);
 
   return new Promise((resolve, reject) => {
-    const args = [
-      '-y',
-      '-loglevel', 'error',
-      '-rtsp_transport', 'tcp',
-      '-i', rtspUrl,
-      '-frames:v', '1',
-      '-q:v', '2',
-      '-f', 'image2',
-      '-',
-    ];
-
     const chunks: Buffer[] = [];
     const ffmpeg = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'] });
 

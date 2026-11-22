@@ -84,15 +84,16 @@ export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
   });
 
   // Instant Snapshot Download
-  fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/snapshot', async (request, reply) => {
+  fastify.get<{ Querystring: { channel?: StreamChannel; enhanced?: string } }>('/api/snapshot', async (request, reply) => {
     if (mjpegBroadcaster.isStandby()) {
       return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
     }
 
     const channel = request.query.channel || mjpegBroadcaster.getActiveChannel();
+    const enhanced = request.query.enhanced !== 'false';
 
     try {
-      const imageBuffer = await captureSnapshot(channel);
+      const imageBuffer = await captureSnapshot(channel, enhanced);
       return reply
         .type('image/jpeg')
         .header('Content-Disposition', `attachment; filename="snapshot_${channel}_${Date.now()}.jpg"`)
