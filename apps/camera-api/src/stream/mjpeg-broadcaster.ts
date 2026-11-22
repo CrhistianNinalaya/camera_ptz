@@ -21,6 +21,31 @@ export class MJPEGBroadcaster {
   private idleTimer: NodeJS.Timeout | null = null;
   private lastFrameTimestamp: number = 0;
   private lastFrame: Buffer | null = null;
+  private isStandbyActive: boolean = false;
+
+  public isStandby(): boolean {
+    return this.isStandbyActive;
+  }
+
+  public setStandby(enabled: boolean): void {
+    this.isStandbyActive = enabled;
+    if (enabled) {
+      console.log('[MJPEGBroadcaster] Privacy standby mode enabled. Terminating active streaming.');
+      for (const [id, client] of this.subscribers.entries()) {
+        try {
+          if (!client.res.destroyed && !client.res.writableEnded) {
+            client.res.end();
+          }
+        } catch (err) {
+          console.error(`[MJPEGBroadcaster] Error closing subscriber ${id} on standby:`, err);
+        }
+      }
+      this.subscribers.clear();
+      this.stopProcess();
+    } else {
+      console.log('[MJPEGBroadcaster] Privacy standby mode disabled.');
+    }
+  }
 
   public getLastFrame(): Buffer | null {
     return this.lastFrame;
@@ -50,6 +75,15 @@ export class MJPEGBroadcaster {
   }
 
   public addSubscriber(id: string, res: ServerResponse): void {
+    if (this.isStandbyActive) {
+      res.writeHead(503, {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(JSON.stringify({ error: 'Camera is in privacy standby mode' }));
+      return;
+    }
+
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
@@ -102,6 +136,9 @@ export class MJPEGBroadcaster {
   }
 
   private startProcess(): void {
+    if (this.isStandbyActive) {
+      return;
+    }
     const rtspUrl = getRtspUrl(this.activeChannel);
     console.log(`[MJPEGBroadcaster] Spawning FFmpeg for channel ${this.activeChannel}: ${rtspUrl.replace(/:[^:@]+@/, ':***@')}`);
 
@@ -155,10 +192,10 @@ export class MJPEGBroadcaster {
       console.log(`[MJPEGBroadcaster] FFmpeg exited with code ${code}`);
       if (this.ffmpegProcess === currentProc) {
         this.ffmpegProcess = null;
-        if (this.subscribers.size > 0) {
+        if (this.subscribers.size > 0 && !this.isStandbyActive) {
           console.log('[MJPEGBroadcaster] Reconnecting FFmpeg in 1s...');
           setTimeout(() => {
-            if (this.subscribers.size > 0 && !this.ffmpegProcess) {
+            if (this.subscribers.size > 0 && !this.ffmpegProcess && !this.isStandbyActive) {
               this.startProcess();
             }
           }, 1000);

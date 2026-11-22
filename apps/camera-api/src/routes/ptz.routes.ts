@@ -6,6 +6,7 @@ import {
   AuxiliaryPayloadSchema,
 } from '@camera/shared';
 import { PTZService } from '../ptz/service';
+import { mjpegBroadcaster } from '../stream/mjpeg-broadcaster';
 
 export const ptzRoutes = (ptzService: PTZService): FastifyPluginAsync => {
   return async (fastify: FastifyInstance) => {
@@ -13,6 +14,13 @@ export const ptzRoutes = (ptzService: PTZService): FastifyPluginAsync => {
       '/api/ptz/move',
       { schema: { body: PTZMoveSchema } },
       async (request, reply) => {
+        if (mjpegBroadcaster.isStandby()) {
+          return reply.status(403).send({
+            error: 'Camera is in privacy standby mode',
+            message: 'PTZ movement is disabled while privacy standby mode is active',
+          });
+        }
+
         try {
           const result = await ptzService.move(request.body);
           return reply.send(result);

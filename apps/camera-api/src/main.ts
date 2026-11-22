@@ -5,9 +5,15 @@ import { OnvifClient } from './onvif/client';
 import { PTZService } from './ptz/service';
 import { ptzRoutes } from './routes/ptz.routes';
 import { streamRoutes } from './routes/stream.routes';
+import { cameraRoutes } from './routes/camera.routes';
 import { mjpegBroadcaster } from './stream/mjpeg-broadcaster';
 
-export async function buildApp() {
+export interface AppOptions {
+  onvifClient?: OnvifClient;
+  ptzService?: PTZService;
+}
+
+export async function buildApp(options: AppOptions = {}) {
   const fastify = Fastify({
     logger: {
       level: process.env.LOG_LEVEL || 'info',
@@ -52,12 +58,13 @@ export async function buildApp() {
   });
 
   // Initialize ONVIF Client & PTZ Service
-  const onvifClient = new OnvifClient(config);
-  const ptzService = new PTZService(onvifClient);
+  const onvifClient = options.onvifClient ?? new OnvifClient(config);
+  const ptzService = options.ptzService ?? new PTZService(onvifClient);
 
   // Register API routes
   await fastify.register(ptzRoutes(ptzService));
   await fastify.register(streamRoutes(ptzService));
+  await fastify.register(cameraRoutes(onvifClient));
 
   // Health check route
   fastify.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));

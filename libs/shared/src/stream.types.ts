@@ -62,5 +62,6 @@ export interface CameraInfo {
   isOnline?: boolean;
   onvifAlive?: boolean;
   rtspAlive?: boolean;
+  isStandby?: boolean;
 }
 

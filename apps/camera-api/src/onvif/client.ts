@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { AppConfig, getOnvifPtzUrl } from '../config';
+import { AppConfig, getOnvifPtzUrl, getOnvifDeviceUrl } from '../config';
 import { buildWSSecurityHeader } from './ws-security';
 
 export function escapeXml(unsafe: string): string {
@@ -41,6 +41,7 @@ export class OnvifClient {
     const soapEnvelope = `<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"
             xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"
+            xmlns:tds="http://www.onvif.org/ver10/device/wsdl"
             xmlns:tt="http://www.onvif.org/ver10/schema">
   <s:Header>
     ${securityHeader}
@@ -176,4 +177,17 @@ export class OnvifClient {
       rawResponse: response,
     };
   }
+
+  public async systemReboot(): Promise<{ success: boolean; rawResponse: string }> {
+    const deviceEndpoint = getOnvifDeviceUrl();
+    const action = 'http://www.onvif.org/ver10/device/wsdl/SystemReboot';
+    const body = '<tds:SystemReboot/>';
+
+    const response = await this.soapRequest(deviceEndpoint, action, body);
+    return {
+      success: true,
+      rawResponse: response,
+    };
+  }
 }
+

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Static, Type } from '@sinclair/typebox';
 
 export const DirectionSchema = Type.Union([
   Type.Literal('up'),
@@ -55,8 +55,34 @@ export const AuxiliaryPayloadSchema = Type.Object(
   { additionalProperties: false }
 );
 
+export const StandbyPayloadSchema = Type.Object(
+  {
+    enabled: Type.Boolean(),
+  },
+  { additionalProperties: false }
+);
+
+export type StandbyPayload = Static<typeof StandbyPayloadSchema>;
+
+export const StandbyResponseSchema = Type.Object({
+  success: Type.Boolean(),
+  enabled: Type.Boolean(),
+  isStandby: Type.Optional(Type.Boolean()),
+});
+
+export type StandbyResponse = Static<typeof StandbyResponseSchema>;
+
+export const CameraRebootResponseSchema = Type.Object({
+  success: Type.Boolean(),
+  message: Type.String(),
+  estimatedSeconds: Type.Number(),
+});
+
+export type CameraRebootResponse = Static<typeof CameraRebootResponseSchema>;
+
 export const ErrorResponseSchema = Type.Object({
   error: Type.String(),
   message: Type.Optional(Type.String()),
   statusCode: Type.Optional(Type.Number()),
 });
+

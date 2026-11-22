@@ -5,6 +5,8 @@ import {
   StreamChannel,
   SwitchChannelPayload,
   SwitchChannelSchema,
+  StandbyPayload,
+  StandbyPayloadSchema,
 } from '@camera/shared';
 import { mjpegBroadcaster } from '../stream/mjpeg-broadcaster';
 import { streamAudio } from '../stream/audio-streamer';
@@ -17,24 +19,32 @@ import { PTZService } from '../ptz/service';
 export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
   return async (fastify: FastifyInstance) => {
     // Live MJPEG Video Stream
-  fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/stream', (request, reply) => {
-    const channel = request.query.channel;
-    // Only initialize channel if broadcaster has 0 active subscribers to avoid disrupting other clients
-    if (channel && (channel === 'main' || channel === 'sub') && mjpegBroadcaster.getSubscriberCount() === 0) {
-      mjpegBroadcaster.setChannel(channel);
-    }
+    fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/stream', (request, reply) => {
+      if (mjpegBroadcaster.isStandby()) {
+        return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
+      }
 
-    reply.hijack();
-    const clientId = randomUUID();
-    mjpegBroadcaster.addSubscriber(clientId, reply.raw);
-  });
+      const channel = request.query.channel;
+      // Only initialize channel if broadcaster has 0 active subscribers to avoid disrupting other clients
+      if (channel && (channel === 'main' || channel === 'sub') && mjpegBroadcaster.getSubscriberCount() === 0) {
+        mjpegBroadcaster.setChannel(channel);
+      }
 
-  // Live MP3 Audio Stream
-  fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/audio', (request, reply) => {
-    const channel = request.query.channel || mjpegBroadcaster.getActiveChannel();
-    reply.hijack();
-    streamAudio(reply.raw, channel);
-  });
+      reply.hijack();
+      const clientId = randomUUID();
+      mjpegBroadcaster.addSubscriber(clientId, reply.raw);
+    });
+
+    // Live MP3 Audio Stream
+    fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/audio', (request, reply) => {
+      if (mjpegBroadcaster.isStandby()) {
+        return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
+      }
+
+      const channel = request.query.channel || mjpegBroadcaster.getActiveChannel();
+      reply.hijack();
+      streamAudio(reply.raw, channel);
+    });
 
   // Switch Stream Channel
   fastify.post<{ Body: SwitchChannelPayload }>(
@@ -51,8 +61,34 @@ export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
     }
   );
 
+  // Set Privacy Standby Mode
+  fastify.post<{ Body: StandbyPayload }>(
+    '/api/stream/standby',
+    { schema: { body: StandbyPayloadSchema } },
+    async (request, reply) => {
+      const { enabled } = request.body;
+      mjpegBroadcaster.setStandby(enabled);
+      return reply.send({
+        success: true,
+        enabled,
+        isStandby: enabled,
+      });
+    }
+  );
+
+  // Get Privacy Standby Mode Status
+  fastify.get('/api/stream/standby', async (_request, reply) => {
+    return reply.send({
+      isStandby: mjpegBroadcaster.isStandby(),
+    });
+  });
+
   // Instant Snapshot Download
   fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/snapshot', async (request, reply) => {
+    if (mjpegBroadcaster.isStandby()) {
+      return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
+    }
+
     const channel = request.query.channel || mjpegBroadcaster.getActiveChannel();
 
     try {
@@ -88,6 +124,7 @@ export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
         isOnline: probe.isOnline,
         onvifAlive: probe.onvifAlive,
         rtspAlive: probe.rtspAlive,
+        isStandby: mjpegBroadcaster.isStandby(),
       },
       channels: STREAM_PROFILES,
       capabilities: {
