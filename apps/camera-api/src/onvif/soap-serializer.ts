@@ -15,27 +15,40 @@ const builder = new XMLBuilder({
 
 function extractFaultReason(fault: Record<string, unknown>): string {
   const reasonNode = fault['Reason'] as Record<string, unknown> | undefined;
-  const reasonText = reasonNode?.['Text'];
-
-  if (typeof reasonText === 'string') {
+  const reasonText = SoapSerializer.extractNodeText(reasonNode?.['Text']);
+  if (reasonText) {
     return reasonText;
   }
-  if (reasonText && typeof reasonText === 'object' && '#text' in (reasonText as Record<string, unknown>)) {
-    return String((reasonText as Record<string, unknown>)['#text']);
-  }
 
-  const faultString = fault['faultstring'];
-  if (typeof faultString === 'string') {
+  const faultString = SoapSerializer.extractNodeText(fault['faultstring']);
+  if (faultString) {
     return faultString;
-  }
-  if (faultString && typeof faultString === 'object' && '#text' in (faultString as Record<string, unknown>)) {
-    return String((faultString as Record<string, unknown>)['#text']);
   }
 
   return 'Unknown SOAP Fault';
 }
 
 export class SoapSerializer {
+  /**
+   * Safely extracts text from an XML parsed node, handling primitives,
+   * objects with '#text' (when attributes are present), and arrays of nodes (e.g. multiple languages).
+   */
+  public static extractNodeText(node: unknown): string | undefined {
+    if (typeof node === 'string') {
+      return node;
+    }
+    if (typeof node === 'number' || typeof node === 'boolean') {
+      return String(node);
+    }
+    if (Array.isArray(node) && node.length > 0) {
+      return SoapSerializer.extractNodeText(node[0]);
+    }
+    if (node && typeof node === 'object' && '#text' in (node as Record<string, unknown>)) {
+      return String((node as Record<string, unknown>)['#text']);
+    }
+    return undefined;
+  }
+
   /**
    * Parses SOAP XML into a structured typed JavaScript object.
    * Automatically strips namespace prefixes for robust property access.
@@ -45,7 +58,7 @@ export class SoapSerializer {
     const parsed = parser.parse(rawXml) as Record<string, unknown>;
     const envelope = parsed?.['Envelope'] as Record<string, unknown> | undefined;
     const body = envelope?.['Body'] as Record<string, unknown> | undefined;
-    const fault = body?.['Fault'] as Record<string, unknown> | undefined;
+    const fault = (body?.['Fault'] || parsed?.['Fault']) as Record<string, unknown> | undefined;
 
     if (fault) {
       const reason = extractFaultReason(fault);
@@ -64,7 +77,7 @@ export class SoapSerializer {
       const parsed = parser.parse(rawXml) as Record<string, unknown>;
       const envelope = parsed?.['Envelope'] as Record<string, unknown> | undefined;
       const body = envelope?.['Body'] as Record<string, unknown> | undefined;
-      const fault = body?.['Fault'] as Record<string, unknown> | undefined;
+      const fault = (body?.['Fault'] || parsed?.['Fault']) as Record<string, unknown> | undefined;
 
       if (!fault) {
         return null;

@@ -138,4 +138,52 @@ describe('SoapSerializer', () => {
       expect(envelope).toContain(body);
     });
   });
+
+  describe('extractNodeText()', () => {
+    it('should extract text from plain strings, numbers, and booleans', () => {
+      expect(SoapSerializer.extractNodeText('hello')).toBe('hello');
+      expect(SoapSerializer.extractNodeText(123)).toBe('123');
+      expect(SoapSerializer.extractNodeText(true)).toBe('true');
+    });
+
+    it('should extract text from objects with #text property (attributes present)', () => {
+      const node = { '@_xml:lang': 'en', '#text': 'Some Text' };
+      expect(SoapSerializer.extractNodeText(node)).toBe('Some Text');
+    });
+
+    it('should extract text from array of nodes (e.g. multiple localized languages)', () => {
+      const nodes = [
+        { '@_xml:lang': 'en', '#text': 'English Text' },
+        { '@_xml:lang': 'es', '#text': 'Texto en Español' },
+      ];
+      expect(SoapSerializer.extractNodeText(nodes)).toBe('English Text');
+    });
+
+    it('should return undefined for null, undefined, or empty objects without #text', () => {
+      expect(SoapSerializer.extractNodeText(null)).toBeUndefined();
+      expect(SoapSerializer.extractNodeText(undefined)).toBeUndefined();
+      expect(SoapSerializer.extractNodeText({})).toBeUndefined();
+    });
+  });
+
+  describe('SOAP Fault with multiple localized Text nodes', () => {
+    it('should extract the first text reason when multiple language texts exist', () => {
+      const multiLangFaultXml = `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">
+  <s:Body>
+    <s:Fault>
+      <s:Code><s:Value>s:Sender</s:Value></s:Code>
+      <s:Reason>
+        <s:Text xml:lang="en">Action Not Implemented</s:Text>
+        <s:Text xml:lang="es">Acción No Implementada</s:Text>
+      </s:Reason>
+    </s:Fault>
+  </s:Body>
+</s:Envelope>`;
+
+      expect(() => SoapSerializer.parse(multiLangFaultXml)).toThrowError(
+        /ONVIF SOAP Fault: Action Not Implemented/i
+      );
+    });
+  });
 });

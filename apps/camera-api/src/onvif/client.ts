@@ -3,6 +3,10 @@ import { AppConfig, getOnvifPtzUrl, getOnvifDeviceUrl } from '../config';
 import { buildWSSecurityHeader } from './ws-security';
 import { SoapSerializer } from './soap-serializer';
 
+/**
+ * @deprecated Manual XML escaping is superseded by structured serialization in `SoapSerializer`.
+ * Retained solely for backwards compatibility with existing consumers.
+ */
 export function escapeXml(unsafe: string): string {
   return unsafe
     .replace(/&/g, '&amp;')
@@ -160,11 +164,10 @@ export class OnvifClient {
       const respNode = (bodyNode?.['SendAuxiliaryCommandResponse'] as Record<string, unknown>) ||
         (parsed?.['SendAuxiliaryCommandResponse'] as Record<string, unknown>);
       const auxResp = respNode?.['AuxiliaryResponse'];
+      const text = SoapSerializer.extractNodeText(auxResp)?.trim();
 
-      if (typeof auxResp === 'string') {
-        confirmed = auxResp.trim().length > 0;
-      } else if (typeof auxResp === 'number' || typeof auxResp === 'boolean') {
-        confirmed = Boolean(auxResp);
+      if (text) {
+        confirmed = text.toLowerCase() !== 'false' && text !== '0';
       }
     } catch {
       confirmed = false;
@@ -192,11 +195,12 @@ export class OnvifClient {
         (parsed?.['SystemRebootResponse'] as Record<string, unknown>);
       const msgNode = respNode?.['Message'];
 
-      if (typeof msgNode === 'string') {
-        message = msgNode;
+      message = SoapSerializer.extractNodeText(msgNode);
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('ONVIF SOAP Fault:')) {
+        throw new OnvifError(err.message, 200, response);
       }
-    } catch {
-      // Keep message undefined if parsing fails
+      // Keep message undefined if parsing fails for non-fault reasons
     }
 
     return {
