@@ -14,6 +14,7 @@ export function generateWSSecurityCredentials(username: string, password: string
   const createdBytes = Buffer.from(created, 'utf-8');
   const passwordBytes = Buffer.from(password, 'utf-8');
 
+  // eslint-disable-next-line sonarjs/hashing -- WS-Security OASIS specification mandates SHA-1 digest for UsernameToken passwords
   const sha1 = createHash('sha1');
   sha1.update(Buffer.concat([nonceBytes, createdBytes, passwordBytes]));
   const passwordDigest = sha1.digest().toString('base64');

@@ -1,4 +1,4 @@
-import { SPEED_PRESETS, STREAM_PROFILES, Direction, SpeedMode, StreamChannel } from '../src';
+import { SPEED_PRESETS, STREAM_PROFILES } from '../src';
 
 describe('Shared Library Types and Constants', () => {
   it('should have correct speed presets', () => {
