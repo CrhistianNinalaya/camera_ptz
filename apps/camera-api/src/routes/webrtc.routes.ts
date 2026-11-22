@@ -122,7 +122,7 @@ export const webrtcRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
         // Extract session ID from upstream location or generate unique ID
         let sessionId: string | null = null;
         if (upstreamLocation) {
-          const idMatch = upstreamLocation.match(/id=([^&]+)/);
+          const idMatch = /id=([^&]+)/.exec(upstreamLocation);
           if (idMatch && idMatch[1]) {
             sessionId = idMatch[1];
           } else {

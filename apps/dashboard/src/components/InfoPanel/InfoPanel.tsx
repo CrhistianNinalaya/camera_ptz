@@ -18,7 +18,7 @@ interface ErrorPanelProps {
   onRebootClick?: () => void;
 }
 
-function ErrorPanel({ error, loading, onRefresh, onRebootClick }: ErrorPanelProps) {
+function ErrorPanel({ error, loading, onRefresh, onRebootClick }: Readonly<ErrorPanelProps>) {
   return (
     <div className={styles.panel}>
       <div className={styles.panelTitle}>
@@ -55,11 +55,11 @@ function CapabilitySection({
   capabilities,
   onvifAlive,
   rtspAlive,
-}: {
+}: Readonly<{
   capabilities?: CameraApiInfo['capabilities'];
   onvifAlive: boolean;
   rtspAlive: boolean;
-}) {
+}>) {
   const ptzActive = Boolean(capabilities?.ptzContinuousMove && onvifAlive);
   const ptzText = onvifAlive ? '✓ PTZ (PT4S)' : '✗ PTZ Bloqueado';
   const rtspText = rtspAlive ? '✓ RTSP H.264' : '✗ RTSP Desconectado';
@@ -85,7 +85,7 @@ function CapabilitySection({
   );
 }
 
-export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
+export function InfoPanel({ info, loading, error, onRefresh }: Readonly<InfoPanelProps>) {
   const [isRebootOpen, setIsRebootOpen] = useState(false);
 
   if (error) {

@@ -11,7 +11,7 @@ export function Header({
   cameraIp = '192.168.1.77',
   model = 'Jooan JA-A1A',
   isConnected = true,
-}: HeaderProps) {
+}: Readonly<HeaderProps>) {
   const [time, setTime] = useState<string>('');
 
   useEffect(() => {

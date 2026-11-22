@@ -41,7 +41,7 @@ export function MediaToolbar({
   onToggleMute,
   volume: controlledVolume,
   onVolumeChange,
-}: MediaToolbarProps) {
+}: Readonly<MediaToolbarProps>) {
   const [internalMuted, setInternalMuted] = useState<boolean>(true);
   const [internalVolume, setInternalVolume] = useState<number>(0.8);
   const [isCapturing, setIsCapturing] = useState<boolean>(false);

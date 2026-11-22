@@ -17,7 +17,7 @@ export function DPad({
   onMove,
   onStop,
   onSpeedChange,
-}: DPadProps) {
+}: Readonly<DPadProps>) {
   const isContinuousMoveRef = React.useRef<boolean>(false);
   const holdTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 

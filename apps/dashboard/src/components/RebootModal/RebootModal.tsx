@@ -47,10 +47,10 @@ function trapFocus(e: KeyboardEvent, container: HTMLElement): void {
 function ConfirmPhaseView({
   onConfirm,
   onClose,
-}: {
+}: Readonly<{
   onConfirm: () => void;
   onClose: () => void;
-}) {
+}>) {
   return (
     <>
       <div className={styles.body}>
@@ -83,10 +83,10 @@ function ConfirmPhaseView({
 function RebootingPhaseView({
   countdown,
   progress,
-}: {
+}: Readonly<{
   countdown: number;
   progress: number;
-}) {
+}>) {
   return (
     <div className={styles.body}>
       <div className={styles.progressContainer}>
@@ -113,9 +113,9 @@ function RebootingPhaseView({
 
 function PollingPhaseView({
   pollingDuration,
-}: {
+}: Readonly<{
   pollingDuration: number;
-}) {
+}>) {
   return (
     <div className={styles.body}>
       <div className={styles.pollingContainer}>
@@ -131,9 +131,9 @@ function PollingPhaseView({
 
 function SuccessPhaseView({
   onClose,
-}: {
+}: Readonly<{
   onClose: () => void;
-}) {
+}>) {
   return (
     <>
       <div className={styles.body}>
@@ -157,10 +157,10 @@ function SuccessPhaseView({
 function TimeoutPhaseView({
   onRetry,
   onClose,
-}: {
+}: Readonly<{
   onRetry: () => void;
   onClose: () => void;
-}) {
+}>) {
   return (
     <>
       <div className={styles.body}>
@@ -191,11 +191,11 @@ function ErrorPhaseView({
   errorMessage,
   onRetry,
   onClose,
-}: {
+}: Readonly<{
   errorMessage: string | null;
   onRetry: () => void;
   onClose: () => void;
-}) {
+}>) {
   return (
     <>
       <div className={styles.body}>
@@ -229,7 +229,7 @@ const TITLES: Record<RebootPhase, string> = {
   error: 'Fallo al reiniciar',
 };
 
-export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalProps) {
+export function RebootModal({ isOpen, onClose, onRebootSuccess }: Readonly<RebootModalProps>) {
   const [phase, setPhase] = useState<RebootPhase>('confirm');
   const [countdown, setCountdown] = useState<number>(DEFAULT_REBOOT_SECONDS);
   const [progress, setProgress] = useState<number>(0);

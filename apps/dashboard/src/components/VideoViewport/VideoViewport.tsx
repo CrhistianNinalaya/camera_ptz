@@ -45,7 +45,7 @@ export function VideoViewport({
   videoRef: externalVideoRef,
   isMuted = true,
   onFallbackChange,
-}: VideoViewportProps) {
+}: Readonly<VideoViewportProps>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const internalVideoRef = useRef<HTMLVideoElement>(null);
   const effectiveVideoRef = externalVideoRef ?? internalVideoRef;
