@@ -6,6 +6,8 @@ import {
   RotateCcw,
   ZoomIn,
   Compass,
+  EyeOff,
+  Shield,
 } from 'lucide-react';
 import { StreamChannel, Direction } from '@camera/shared';
 import { useDigitalZoom } from '../../hooks/useDigitalZoom';
@@ -15,9 +17,17 @@ interface VideoViewportProps {
   channel: StreamChannel;
   activeDirection: Direction | null;
   speedMode: string;
+  isStandby?: boolean;
+  onToggleStandby?: () => void;
 }
 
-export function VideoViewport({ channel, activeDirection, speedMode }: VideoViewportProps) {
+export function VideoViewport({
+  channel,
+  activeDirection,
+  speedMode,
+  isStandby = false,
+  onToggleStandby,
+}: VideoViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [streamError, setStreamError] = useState<boolean>(false);
@@ -43,9 +53,11 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
   }, []);
 
   useEffect(() => {
-    // Reset error state when channel switches
-    setStreamError(false);
-  }, [channel]);
+    // Reset error state when channel switches or when leaving standby
+    if (!isStandby) {
+      setStreamError(false);
+    }
+  }, [channel, isStandby]);
 
   // Abort stream cleanly when component unmounts
   useEffect(() => {
@@ -78,38 +90,78 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
   const retrySuffix = retryCount > 0 ? `&_r=${retryCount}` : '';
   const streamSrc = `/api/stream?channel=${channel}${retrySuffix}`;
 
-  return (
-    <div className={styles.container} ref={containerRef}>
-      {/* Visual edge glow when camera is actively rotating */}
-      {activeDirection && <div className={styles.movingIndicator} />}
+  const renderContent = () => {
+    if (isStandby) {
+      return (
+        <div className={styles.privacyCurtain}>
+          <div className={styles.curtainCard}>
+            <div className={styles.curtainIconWrapper}>
+              <EyeOff size={44} className={styles.curtainIcon} />
+            </div>
+            <h2 className={styles.curtainTitle}>MODO PRIVACIDAD ACTIVO</h2>
+            <p className={styles.curtainSubtitle}>
+              Transmisión y controles PTZ suspendidos
+            </p>
+            {onToggleStandby && (
+              <button
+                type="button"
+                className={styles.resumeBtn}
+                onClick={onToggleStandby}
+              >
+                <Shield size={16} /> Reanudar Vigilancia
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
 
-      {streamError ? (
+    if (streamError) {
+      return (
         <div className={styles.centerLoading}>
           <p>Señal de video interrumpida o reconectando...</p>
           <button className={styles.fullscreenBtn} onClick={retryStream}>
             <RefreshCw size={14} /> Reconectar Flujo RTSP
           </button>
         </div>
-      ) : (
-        <img
-          ref={imgRef}
-          src={streamSrc}
-          alt="Transmisión en vivo cámara PTZ"
-          className={styles.videoFeed}
-          style={transformStyle}
-          onError={handleStreamError}
-          draggable={false}
-          {...handlers}
-        />
-      )}
+      );
+    }
+
+    return (
+      <img
+        ref={imgRef}
+        src={streamSrc}
+        alt="Transmisión en vivo cámara PTZ"
+        className={styles.videoFeed}
+        style={transformStyle}
+        onError={handleStreamError}
+        draggable={false}
+        {...handlers}
+      />
+    );
+  };
+
+  return (
+    <div className={styles.container} ref={containerRef}>
+      {/* Visual edge glow when camera is actively rotating */}
+      {!isStandby && activeDirection && <div className={styles.movingIndicator} />}
+
+      {renderContent()}
 
       {/* Top HUD overlays */}
       <div className={styles.topOverlay}>
         <div className={styles.badgeGroup}>
-          <div className={styles.liveBadge}>
-            <span className={styles.liveDot} />
-            EN VIVO
-          </div>
+          {isStandby ? (
+            <div className={styles.standbyBadge}>
+              <span className={styles.standbyDot} />
+              STANDBY
+            </div>
+          ) : (
+            <div className={styles.liveBadge}>
+              <span className={styles.liveDot} />
+              EN VIVO
+            </div>
+          )}
           <div className={styles.resolutionBadge}>
             {channel === 'main' ? '2K HD (2304x1296)' : '360p Fluido (640x360)'}
           </div>
@@ -122,6 +174,7 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
               className={`${styles.zoomBtn} ${zoom === 1 ? styles.activeZoomBtn : ''}`}
               onClick={() => setZoom(1)}
               title="Zoom normal (1x)"
+              disabled={isStandby}
             >
               1x
             </button>
@@ -129,6 +182,7 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
               className={`${styles.zoomBtn} ${zoom === 2 ? styles.activeZoomBtn : ''}`}
               onClick={() => setZoom(2)}
               title="Zoom digital 2x"
+              disabled={isStandby}
             >
               2x
             </button>
@@ -136,6 +190,7 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
               className={`${styles.zoomBtn} ${zoom === 4 ? styles.activeZoomBtn : ''}`}
               onClick={() => setZoom(4)}
               title="Zoom digital 4x"
+              disabled={isStandby}
             >
               4x
             </button>
@@ -144,6 +199,7 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
                 className={styles.zoomBtn}
                 onClick={resetZoom}
                 title="Restablecer zoom a 1x"
+                disabled={isStandby}
               >
                 <RotateCcw size={12} />
               </button>
@@ -159,7 +215,7 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
       </div>
 
       {/* Helper hint for digital pan when zoomed */}
-      {zoom > 1 && (
+      {!isStandby && zoom > 1 && (
         <div className={styles.zoomHint}>
           <ZoomIn size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
           Zoom {zoom}x: arrastra para encuadrar • doble clic para alternar
@@ -167,7 +223,7 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
       )}
 
       {/* Active Direction HUD */}
-      {activeDirection && (
+      {!isStandby && activeDirection && (
         <div className={styles.directionHud}>
           <Compass size={15} />
           GIRANDO: {activeDirection.toUpperCase()} ({speedMode})

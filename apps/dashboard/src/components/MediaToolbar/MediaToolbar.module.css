@@ -79,6 +79,26 @@
   color: var(--accent-cyan);
 }
 
+.standbyActiveBtn {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: var(--accent-red);
+  color: var(--accent-red);
+  box-shadow: 0 0 10px var(--accent-red-glow);
+}
+
+.standbyActiveBtn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: var(--accent-red);
+  color: #ff8080;
+}
+
+.actionBtn:disabled,
+.toggleBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .volumeSlider {
   width: 90px;
   cursor: pointer;

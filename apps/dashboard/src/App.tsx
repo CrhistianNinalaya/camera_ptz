@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from 'react';
-import { StreamChannel } from '@camera/shared';
+import React, { useState, useCallback, useEffect } from 'react';
+import { StreamChannel, Direction } from '@camera/shared';
 import { Header } from './components/Header/Header';
 import { VideoViewport } from './components/VideoViewport/VideoViewport';
 import { MediaToolbar } from './components/MediaToolbar/MediaToolbar';
@@ -13,6 +13,7 @@ import styles from './App.module.css';
 export function App() {
   const [channel, setChannel] = useState<StreamChannel>('main');
   const [dismissedError, setDismissedError] = useState<string | null>(null);
+  const [isStandby, setIsStandby] = useState<boolean>(false);
 
   const {
     activeDirection,
@@ -26,15 +27,71 @@ export function App() {
 
   const { info, loading: infoLoading, error: infoError, isOnline, refetch: refetchInfo } = useCameraInfo();
 
+  // Fetch initial standby mode on mount
+  useEffect(() => {
+    let isMounted = true;
+    fetch('/api/stream/standby')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { isStandby?: boolean } | null) => {
+        if (isMounted && data && typeof data.isStandby === 'boolean') {
+          setIsStandby(data.isStandby);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not fetch initial standby state:', err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Sync with camera info polling if available
+  useEffect(() => {
+    if (info?.camera?.isStandby !== undefined) {
+      setIsStandby(info.camera.isStandby);
+    }
+  }, [info?.camera?.isStandby]);
+
+  const handleToggleStandby = useCallback(async () => {
+    const nextStandby = !isStandby;
+    if (nextStandby) {
+      stop();
+    }
+    try {
+      const res = await fetch('/api/stream/standby', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: nextStandby }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data: { enabled?: boolean; isStandby?: boolean } = await res.json();
+      setIsStandby(Boolean(data.enabled ?? data.isStandby ?? nextStandby));
+      refetchInfo();
+    } catch (err) {
+      console.error('Failed to toggle standby mode:', err);
+    }
+  }, [isStandby, stop, refetchInfo]);
+
+  // Guard PTZ move commands during standby
+  const handleMove = useCallback((dir: Direction) => {
+    if (isStandby) {
+      return;
+    }
+    move(dir);
+  }, [isStandby, move]);
+
   // Wire keyboard PTZ controls (WASD, Arrows, Space, 1/2/3)
   useKeyboardPTZ({
-    enabled: true,
-    onMove: move,
+    enabled: isOnline && !isStandby,
+    onMove: handleMove,
     onStop: stop,
     onSpeedChange: setSpeedMode,
   });
 
   const handleChannelChange = useCallback(async (newChannel: StreamChannel) => {
+    if (isStandby) return;
     setChannel(newChannel);
     try {
       await fetch('/api/stream/switch', {
@@ -45,7 +102,7 @@ export function App() {
     } catch (err) {
       console.warn('Switch stream notification warning:', err);
     }
-  }, []);
+  }, [isStandby]);
 
   const displayError = (ptzError && ptzError !== dismissedError) ? ptzError : null;
 
@@ -63,11 +120,15 @@ export function App() {
             channel={channel}
             activeDirection={activeDirection}
             speedMode={speedMode}
+            isStandby={isStandby}
+            onToggleStandby={handleToggleStandby}
           />
           <MediaToolbar
             currentChannel={channel}
             onChannelChange={handleChannelChange}
             onSendAuxiliary={sendAuxiliary}
+            isStandby={isStandby}
+            onToggleStandby={handleToggleStandby}
           />
           {!isOnline && !infoLoading && (
             <div className={styles.offlineAlert}>
@@ -95,7 +156,7 @@ export function App() {
           <DPad
             activeDirection={activeDirection}
             speedMode={speedMode}
-            onMove={move}
+            onMove={handleMove}
             onStop={stop}
             onSpeedChange={setSpeedMode}
           />

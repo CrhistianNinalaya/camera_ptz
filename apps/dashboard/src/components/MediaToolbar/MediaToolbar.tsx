@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Video,
   Zap,
@@ -9,6 +9,8 @@ import {
   Lightbulb,
   LightbulbOff,
   AlertCircle,
+  Shield,
+  ShieldAlert,
 } from 'lucide-react';
 import { StreamChannel } from '@camera/shared';
 import styles from './MediaToolbar.module.css';
@@ -17,12 +19,16 @@ interface MediaToolbarProps {
   currentChannel: StreamChannel;
   onChannelChange: (channel: StreamChannel) => void;
   onSendAuxiliary: (cmd: string) => Promise<{ confirmed?: boolean; hardwareNote?: string }>;
+  isStandby: boolean;
+  onToggleStandby: () => void;
 }
 
 export function MediaToolbar({
   currentChannel,
   onChannelChange,
   onSendAuxiliary,
+  isStandby,
+  onToggleStandby,
 }: MediaToolbarProps) {
   const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
   const [audioVolume, setAudioVolume] = useState<number>(0.8);
@@ -31,6 +37,23 @@ export function MediaToolbar({
   const [auxNotice, setAuxNotice] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (isStandby && audioPlaying) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = '';
+      }
+      setAudioPlaying(false);
+    }
+  }, [isStandby, audioPlaying]);
+
+  const getAudioTitle = () => {
+    if (isStandby) {
+      return 'Micrófono inactivo en modo privacidad';
+    }
+    return audioPlaying ? 'Silenciar micrófono' : 'Escuchar audio en vivo';
+  };
 
   const toggleAudio = () => {
     if (!audioRef.current) return;
@@ -103,12 +126,14 @@ export function MediaToolbar({
           <button
             className={`${styles.toggleBtn} ${currentChannel === 'main' ? styles.activeToggle : ''}`}
             onClick={() => onChannelChange('main')}
+            disabled={isStandby}
           >
             <Video size={14} /> 2K Principal
           </button>
           <button
             className={`${styles.toggleBtn} ${currentChannel === 'sub' ? styles.activeToggle : ''}`}
             onClick={() => onChannelChange('sub')}
+            disabled={isStandby}
           >
             <Zap size={14} /> 360p Fluido
           </button>
@@ -121,7 +146,8 @@ export function MediaToolbar({
         <button
           className={`${styles.actionBtn} ${audioPlaying ? styles.activeActionBtn : ''}`}
           onClick={toggleAudio}
-          title={audioPlaying ? 'Silenciar micrófono' : 'Escuchar audio en vivo'}
+          disabled={isStandby}
+          title={getAudioTitle()}
         >
           {audioPlaying ? (
             <>
@@ -147,13 +173,13 @@ export function MediaToolbar({
         )}
       </div>
 
-      {/* Snapshot & Auxiliary Light */}
+      {/* Snapshot, Auxiliary Light & Privacy Standby */}
       <div className={styles.group}>
         <button
           className={styles.actionBtn}
           onClick={handleSnapshot}
-          disabled={isCapturing}
-          title="Descargar foto JPEG instantánea"
+          disabled={isCapturing || isStandby}
+          title={isStandby ? 'Snapshot no disponible en modo privacidad' : 'Descargar foto JPEG instantánea'}
         >
           {isCapturing ? (
             <>
@@ -178,6 +204,22 @@ export function MediaToolbar({
           ) : (
             <>
               <LightbulbOff size={16} /> Luz OFF
+            </>
+          )}
+        </button>
+
+        <button
+          className={`${styles.actionBtn} ${isStandby ? styles.standbyActiveBtn : ''}`}
+          onClick={onToggleStandby}
+          title={isStandby ? 'Desactivar modo privacidad (Reanudar transmisión)' : 'Activar modo privacidad (Suspender transmisión)'}
+        >
+          {isStandby ? (
+            <>
+              <ShieldAlert size={16} /> Privacidad ON
+            </>
+          ) : (
+            <>
+              <Shield size={16} /> Modo Privacidad
             </>
           )}
         </button>
