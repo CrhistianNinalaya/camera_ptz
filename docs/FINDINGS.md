@@ -51,8 +51,9 @@ Tras una prospección integral sobre el hardware físico y el posterior desarrol
 | **Zoom Digital (GPU)** | CSS Transform (`useDigitalZoom`) | **100% Funcional** | **OPERATIVO** | Zoom interactivo 1x/2x/4x por GPU con arrastre multitáctil/ratón y límites automáticos de encuadre. Cero impacto en hardware. |
 | **Control PTZ Suave** | ONVIF `/onvif/Ptz` | **100% Funcional** | **OPERATIVO** | Micro-pasos calibrados (Gentle 0.15x, Normal 0.35x, Fast 0.75x) con auto-stop, `isMoveInFlight` y `Connection: close`. |
 | **Detección Liveness** | ICMP + Frames | **100% Funcional** | **OPERATIVO** | Detección pasiva sin consumo de red (frames activos) con fallback a ICMP kernel-level para proteger el puerto 8899. |
+| **Reinicio Remoto Físico (F8)** | ONVIF `tds:SystemReboot` | **100% Funcional** | **OPERATIVO** | Reinicio físico con modal accesible, cuenta regresiva animada de 25s, reconexión pasiva y protección contra peticiones concurrentes (409 Conflict). |
+| **Modo Privacidad / Standby (F14)** | `POST /api/stream/standby` | **100% Funcional** | **OPERATIVO** | Apagado instantáneo de FFmpeg (0 kbps de red/CPU), cortina visual de privacidad glassmorphic, silenciado de audio y bloqueo de PTZ con 403 Forbidden. |
 | **Detección de Movimiento** | ONVIF `/onvif/Events` | **100% Funcional** | **Pendiente** | Soporta `PullPointSubscription` con `MotionAlarm` y `CellMotionDetector`. Listo para puente SSE. |
-| **Reinicio Remoto** | HTTP `/goform/reboot` | **100% Funcional** | **Pendiente** | Ejecuta reinicio físico en 25-30s. Validado en GoAhead con hash MD5 de credencial. |
 | **Audio Saliente (Two-Way)** | RTSP / ONVIF | **No Soportado** | **Descartado** | Firmware declara `AudioOutputs=0`. No existe altavoz en red. |
 | **Presets de Cámara (PTZ)** | ONVIF `/onvif/Ptz` | **No Soportado** | **Eval. Lógica** | `SetPreset` devuelve `ActionNotSupported`. Requiere emulación por software con deriva mecánica. |
 | **Posición y Odometría** | ONVIF `GetStatus` | **Dummy** | **Invariable** | Retorna siempre `0.0, 0.0`. Motores paso a paso sin encoder físico. |
@@ -181,11 +182,11 @@ A continuación se evalúa el estado real y viabilidad técnica de las funcional
 
 ---
 
-### Feature 8: Utilidad de Reinicio Remoto de la Cámara (`reboot`)
-* **Estado:** Pendiente.
+### Feature 8: Utilidad de Reinicio Remoto de la Cámara (`reboot`) [IMPLEMENTADA]
+* **Estado:** **100% IMPLEMENTADA Y OPERATIVA**.
 * **Viabilidad Técnica:** **100% ALTA Y SEGURA**.
-* **Diseño:** Endpoint `POST /api/camera/reboot` enviando la orden HTTP autenticada a `/goform/reboot`.
-* **Interfaz:** Botón en `InfoPanel.tsx` con diálogo modal de confirmación ("¿Deseas reiniciar la cámara físicamente?"). Muestra un contador de 25 segundos y sondea pasivamente hasta reconectar el video automáticamente.
+* **Diseño:** Endpoint `POST /api/camera/reboot` enviando la orden SOAP ONVIF autenticada (`tds:SystemReboot`) al servicio de dispositivo en puerto 8899. Concurrencia protegida con `409 Conflict` si ya hay un reinicio en marcha.
+* **Interfaz:** Botón en `InfoPanel.tsx` con diálogo modal accesible `RebootModal.tsx` ("¿Reiniciar cámara física?"). Muestra un contador animado de 25 segundos, barra de progreso interactiva y sondeo activo a `/api/info` hasta reconectar el video y la telemetría automáticamente.
 
 ---
 
@@ -218,8 +219,15 @@ Con la interfaz web en React y acceso desde computadoras, tablets y teléfonos m
 ### Feature 13: Gestos Táctiles Directos sobre el Video (Mobile & Tablet UX)
 * **Descripción:** Permite arrastrar el dedo (swipe) sobre la superficie del video para enviar comandos de giro proporcional a la dirección del gesto, optimizado para celulares y tablets.
 
-### Feature 14: Modo Privacidad / Standby (Apagado de Streaming)
-* **Descripción:** Botón para pausar la transmisión activa. Desconecta de inmediato FFmpeg y deja a la cámara transmitiendo 0 kbps, mostrando una cortina de privacidad en la interfaz.
+### Feature 14: Modo Privacidad / Standby (Apagado de Streaming) [IMPLEMENTADA]
+* **Estado:** **100% IMPLEMENTADA Y OPERATIVA**.
+* **Implementación:** Endpoint `POST /api/stream/standby` en Fastify y control interactivo en `MediaToolbar` / `VideoViewport`.
+* **Características:**
+  - Desconexión inmediata de FFmpeg mediante `tree-kill` en el backend (tráfico de red y CPU = 0 kbps).
+  - Bloqueo de nuevos suscriptores con HTTP 503 (`Camera is in privacy standby mode`).
+  - Bloqueo de movimientos mecánicos PTZ continuos con HTTP 403 Forbidden mientras standby esté activo.
+  - Pausa y corte total de audio ambiental en el frontend.
+  - Cortina visual de privacidad glassmorphic en `VideoViewport` con botón de reactivación directa ("Reanudar Vigilancia").
 
 ---
 
@@ -239,17 +247,15 @@ Con la interfaz web en React y acceso desde computadoras, tablets y teléfonos m
 ├── Validación estricta de esquemas con @sinclair/typebox
 ├── Protección de ciclo de vida contra procesos zombies con tree-kill
 ├── Mitigación de inyecciones SOAP (escapeXml) y CORS restringido
-└── Acceso remoto seguro mediante Cloudflare Tunnel (cloudflared)
+├── Acceso remoto seguro mediante Cloudflare Tunnel (cloudflared)
+├── F8: Reinicio Remoto Físico (/api/camera/reboot) con modal accesible, cuenta regresiva 25s y reconexión
+└── F14: Modo Privacidad / Standby con apagado instantáneo de streaming (0 kbps) y bloqueo PTZ
 
-[SPRINT 1 - UX Web Inmediata y Utilidades de Rescate]
-├── F8: Botón de Reinicio Remoto (/api/camera/reboot) con modal de confirmación
-└── F14: Modo Privacidad / Standby
-
-[SPRINT 2 - Alertas Inteligentes]
+[SPRINT 1 - Alertas Inteligentes]
 ├── F1: Servicio de Eventos ONVIF con puente SSE (/api/events/motion)
 └── F11: Notificaciones nativas de escritorio y timbre acústico en el navegador
 
-[SPRINT 3 - Grabación y Multimedia]
+[SPRINT 2 - Grabación y Multimedia]
 ├── F10: Grabación de video directamente en el cliente (MediaRecorder)
 └── F12: Modo Picture-in-Picture (PiP) flotante
 ```

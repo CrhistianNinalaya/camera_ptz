@@ -123,6 +123,8 @@ http://localhost:3000   (o http://<IP_DE_TU_PC>:3000 desde un móvil o tablet)
   - `1`, `2`, `3`: Cambiar velocidad (Gentle / Normal / Fast)
   - `Espacio`: Parada inmediata (STOP)
 * **Descarga Instantánea de Fotos 2K (0 ms):** Endpoint `/api/snapshot` que sirve el último fotograma directamente desde el buffer de memoria del broadcaster sin abrir sesiones RTSP concurrentes.
+* **Modo Privacidad / Standby (F14):** Botón `Shield` en la barra multimedia que detiene de inmediato el subproceso FFmpeg (0 kbps de red y CPU), bloquea el movimiento mecánico PTZ (HTTP 403), silencia el audio y despliega una cortina visual de privacidad glassmorphic con reactivación en 1 clic.
+* **Reinicio Remoto Físico de la Cámara (F8):** Botón en `InfoPanel` con modal accesible (`role="dialog"`, trampa de foco y `Escape`) que envía la orden ONVIF `tds:SystemReboot` vía `/api/camera/reboot`. Incluye cuenta regresiva animada de 25 segundos, sondeo de salud pasivo a `/api/info` hasta reconectar y protección ante peticiones concurrentes (`409 Conflict`).
 * **Detección de Conexión Pasiva:** Monitorea la disponibilidad de la cámara sin saturar los puertos de usuario ni provocar reinicios de watchdog.
 * **Iconografía CCTV Profesional:** Vectorial, limpia y tree-shakeable con `lucide-react` respetando el invariante de cero dependencias de CSS externo.
 
