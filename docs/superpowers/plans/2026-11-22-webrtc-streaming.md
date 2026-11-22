@@ -111,7 +111,7 @@ graph TD
 
 ---
 
-### Tarea 1: Setup del Gateway WebRTC (`go2rtc`) y Scripts de Entorno
+### Task 1: Setup del Gateway WebRTC (`go2rtc`) y Scripts de Entorno
 
 **Archivos:**
 - Crear: `tools/go2rtc/go2rtc.yaml`
@@ -146,7 +146,7 @@ graph TD
 
 ---
 
-### Tarea 2: Contratos de Datos y Schemas Compartidos (`libs/shared`)
+### Task 2: Contratos de Datos y Schemas Compartidos (`libs/shared`)
 
 **Archivos:**
 - Modificar: `libs/shared/src/schemas.ts`
@@ -182,7 +182,7 @@ graph TD
 
 ---
 
-### Tarea 3: Endpoints Proxy WHEP y Gestión de Standby (`apps/camera-api`)
+### Task 3: Endpoints Proxy WHEP y Gestión de Standby (`apps/camera-api`)
 
 **Archivos:**
 - Crear: `apps/camera-api/src/routes/webrtc.routes.ts`
@@ -234,7 +234,7 @@ graph TD
 
 ---
 
-### Tarea 4: Hook de Transmisión WebRTC en Frontend (`apps/dashboard/src/hooks/useWebRTCStream.ts`)
+### Task 4: Hook de Transmisión WebRTC en Frontend (`apps/dashboard/src/hooks/useWebRTCStream.ts`)
 
 **Archivos:**
 - Modificar: `apps/dashboard/package.json` (instalar `@eyevinn/whep-client`)
@@ -288,7 +288,7 @@ graph TD
 
 ---
 
-### Tarea 5: Modernización del Viewport de Video (`apps/dashboard/src/components/VideoViewport/VideoViewport.tsx`)
+### Task 5: Modernización del Viewport de Video (`apps/dashboard/src/components/VideoViewport/VideoViewport.tsx`)
 
 **Archivos:**
 - Modificar: `apps/dashboard/src/components/VideoViewport/VideoViewport.tsx`
@@ -324,7 +324,7 @@ graph TD
 
 ---
 
-### Tarea 6: Unificación de Controles de Audio en `MediaToolbar` (`apps/dashboard/src/components/MediaToolbar/MediaToolbar.tsx`)
+### Task 6: Unificación de Controles de Audio en `MediaToolbar` (`apps/dashboard/src/components/MediaToolbar/MediaToolbar.tsx`)
 
 **Archivos:**
 - Modificar: `apps/dashboard/src/components/MediaToolbar/MediaToolbar.tsx`
@@ -357,7 +357,7 @@ graph TD
 
 ---
 
-### Tarea 7: Verificación Global, Pruebas Automatizadas y Benchmarking
+### Task 7: Verificación Global, Pruebas Automatizadas y Benchmarking
 
 **Archivos:**
 - Modificar: Documentación de pruebas o reportes si aplica
