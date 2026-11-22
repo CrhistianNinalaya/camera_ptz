@@ -1,6 +1,6 @@
 # Plan de Implementación: Transmisión de Video Ultra Baja Latencia con WebRTC (WHEP)
 
-> **Para desarrolladores / agentes:** SUB-HABILIDAD REQUERIDA: Usar `superpowers:subagent-driven-development` (recomendado) o `superpowers:executing-plans` para implementar este plan tarea por tarea. Cada paso utiliza sintaxis de casillas de verificación (`- [ ]`) para tracking.
+> **Para desarrolladores / agentes:** SUB-HABILIDAD REQUERIDA: Usar `superpowers:subagent-driven-development` (recomendado) o `superpowers:executing-plans` para implementar este plan tarea por tarea. Cada paso utiliza sintaxis de casillas de verificación (`- [x]`) para tracking.
 
 **Objetivo:** Reemplazar el pipeline actual de transmisión MJPEG sobre HTTP (`/api/stream`) y audio MP3 (`/api/audio`) por WebRTC utilizando el protocolo estándar WHEP (RFC 9619) y passthrough H.264 nativo de la cámara Jooan JA-A1A, logrando latencia inferior a 150ms, cero acumulación de retardo (zero buffer drift), sincronización de audio/video a nivel de milisegundo y reducción del 94% en ancho de banda.
 
@@ -125,20 +125,20 @@ graph TD
   - Script bash ejecutable `tools/scripts/get-go2rtc.sh` que descarga el binario oficial compilado de `go2rtc` para Linux/macOS/Windows según la arquitectura (`x86_64` o `arm64`) si no existe localmente.
   - Comandos npm en `package.json`: `"go2rtc:download": "bash tools/scripts/get-go2rtc.sh"`, `"go2rtc:start": "./tools/go2rtc/go2rtc -c tools/go2rtc/go2rtc.yaml"`.
 
-- [ ] **Paso 1: Crear script de descarga y verificación de `go2rtc`**
+- [x] **Paso 1: Crear script de descarga y verificación de `go2rtc`**
   - Escribir `tools/scripts/get-go2rtc.sh` detectando el sistema operativo y descargando la release estable v1.9.8 de `go2rtc` en `tools/go2rtc/go2rtc` con permisos `chmod +x`.
-- [ ] **Paso 2: Crear configuración `tools/go2rtc/go2rtc.yaml`**
+- [x] **Paso 2: Crear configuración `tools/go2rtc/go2rtc.yaml`**
   - Configurar API en `127.0.0.1:1984` (WHEP habilitado).
   - Configurar listeners WebRTC en `127.0.0.1:8555/tcp` y `8555/udp`.
   - Configurar streams `camera_main` y `camera_sub` leyendo variables de entorno o valores por defecto del sistema.
-- [ ] **Paso 3: Actualizar `package.json` y `.gitignore`**
+- [x] **Paso 3: Actualizar `package.json` y `.gitignore`**
   - Añadir scripts `go2rtc:download` y `go2rtc:start`.
   - Ignorar el binario compilado `tools/go2rtc/go2rtc` en `.gitignore` para no subir binarios al repositorio git.
-- [ ] **Paso 4: Verificar ejecución de descarga y arranque en seco**
+- [x] **Paso 4: Verificar ejecución de descarga y arranque en seco**
   - Ejecutar: `bash tools/scripts/get-go2rtc.sh`
   - Ejecutar: `./tools/go2rtc/go2rtc --version`
   - Esperado: Versión de `go2rtc` impresa en terminal con código de salida 0.
-- [ ] **Paso 5: Commit**
+- [x] **Paso 5: Commit**
   ```bash
   git add tools/ package.json .gitignore
   git commit -m "chore(streaming): setup go2rtc gateway configuration and install script"
@@ -162,19 +162,19 @@ graph TD
   - `StreamTelemetry = { latencyMs?: number; rttMs?: number; fps?: number; packetLossRate?: number; codec?: string }`
   - `StreamProtocol = 'webrtc' | 'mjpeg'`
 
-- [ ] **Paso 1: Escribir prueba unitaria de esquemas TypeBox en `libs/shared/tests/schemas.spec.ts`**
+- [x] **Paso 1: Escribir prueba unitaria de esquemas TypeBox en `libs/shared/tests/schemas.spec.ts`**
   - Validar que `WHEPQuerySchema` acepta `{ channel: 'main' }`, `{ channel: 'sub' }` y `{}` pero rechaza valores inválidos.
   - Validar parámetros de sesión para endpoints WHEP.
-- [ ] **Paso 2: Ejecutar prueba para verificar que falla**
+- [x] **Paso 2: Ejecutar prueba para verificar que falla**
   - Ejecutar: `pnpm --filter @camera/shared test` (o pruebas de shared si existen, o test global).
-- [ ] **Paso 3: Implementar esquemas y tipos en `libs/shared`**
+- [x] **Paso 3: Implementar esquemas y tipos en `libs/shared`**
   - Exportar schemas en `libs/shared/src/schemas.ts`.
   - Exportar tipos en `libs/shared/src/stream.types.ts`.
   - Re-exportar en `libs/shared/src/index.ts`.
-- [ ] **Paso 4: Ejecutar linting y build en shared**
+- [x] **Paso 4: Ejecutar linting y build en shared**
   - Ejecutar: `pnpm lint`
   - Esperado: 0 errores, 0 advertencias.
-- [ ] **Paso 5: Commit**
+- [x] **Paso 5: Commit**
   ```bash
   git add libs/shared
   git commit -m "feat(shared): add WHEP signaling schemas and WebRTC stream types"
@@ -206,27 +206,27 @@ graph TD
   - Integración en `mjpegBroadcaster.setStandby(enabled: boolean)`:
     - Cuando `enabled === true`, notifica a todas las sesiones activas de WebRTC para su cierre inmediato.
 
-- [ ] **Paso 1: Escribir pruebas unitarias en `apps/camera-api/tests/webrtc-whep.spec.ts`**
+- [x] **Paso 1: Escribir pruebas unitarias en `apps/camera-api/tests/webrtc-whep.spec.ts`**
   - Prueba 1: `POST /api/webrtc/whep` retorna 503 cuando el modo privacidad (standby) está activo.
   - Prueba 2: `POST /api/webrtc/whep` con SDP válido responde 201 con header `Location` y respuesta SDP simulada.
   - Prueba 3: `DELETE /api/webrtc/whep/:sessionId` libera la sesión y retorna 200/204.
   - Prueba 4: Rechazo con 400 si el canal especificado en querystring es inválido.
-- [ ] **Paso 2: Ejecutar prueba para verificar que falla**
+- [x] **Paso 2: Ejecutar prueba para verificar que falla**
   - Ejecutar: `pnpm --filter camera-api test webrtc-whep`
   - Esperado: FAIL con 404 ruta no encontrada.
-- [ ] **Paso 3: Implementar configuración y parser de texto en Fastify**
+- [x] **Paso 3: Implementar configuración y parser de texto en Fastify**
   - En `apps/camera-api/src/config.ts`, agregar `webrtcGatewayUrl: process.env.GO2RTC_URL || 'http://127.0.0.1:1984'`.
   - En `apps/camera-api/src/main.ts`, registrar parser para `application/sdp` (`parseAs: 'string'`) y registrar `webrtcRoutes`.
-- [ ] **Paso 4: Implementar `apps/camera-api/src/routes/webrtc.routes.ts`**
+- [x] **Paso 4: Implementar `apps/camera-api/src/routes/webrtc.routes.ts`**
   - Manejar POST, PATCH, DELETE con forward transparente a `go2rtc`.
   - Guardar tabla en memoria de sesiones activas asociadas a clientes para limpieza coordinada al entrar en Standby o cerrar el servidor.
-- [ ] **Paso 5: Ejecutar pruebas y verificar que pasan**
+- [x] **Paso 5: Ejecutar pruebas y verificar que pasan**
   - Ejecutar: `pnpm --filter camera-api test`
   - Esperado: PASS (todas las pruebas pasan, incluidas las de reboot y standby).
-- [ ] **Paso 6: Ejecutar puerta de calidad**
+- [x] **Paso 6: Ejecutar puerta de calidad**
   - Ejecutar: `pnpm lint`
   - Esperado: 0 errores, 0 advertencias.
-- [ ] **Paso 7: Commit**
+- [x] **Paso 7: Commit**
   ```bash
   git add apps/camera-api
   git commit -m "feat(api): implement WHEP signaling endpoints and standby integration"
@@ -265,22 +265,22 @@ graph TD
   }
   ```
 
-- [ ] **Paso 1: Instalar `@eyevinn/whep-client` en `apps/dashboard`**
+- [x] **Paso 1: Instalar `@eyevinn/whep-client` en `apps/dashboard`**
   - Ejecutar: `pnpm --filter dashboard add @eyevinn/whep-client`
-- [ ] **Paso 2: Implementar hook `useWebRTCStream.ts`**
+- [x] **Paso 2: Implementar hook `useWebRTCStream.ts`**
   - Inicializar instancia de `WhepClient` vinculada a `videoRef.current`.
   - Configurar endpoint `/api/webrtc/whep?channel=${channel}`.
   - Implementar temporizador de 4500ms: si el evento de reproducción o tracks de video no se reciben antes de 4.5s, marcar `isFallback = true` y `connectionState = 'fallback'`.
   - Limpieza rigurosa en el efecto de desmontaje o cambio de canal: llamar a `client.destroy()`, resetear `videoRef.current.srcObject = null` y cancelar temporizadores.
   - Respetar `isStandby`: si `isStandby === true`, desconectar el stream inmediatamente y no intentar reconexión.
   - Polling ligero de `peerConnection.getStats()` cada 3 segundos para alimentar la telemetría (RTT y jitter).
-- [ ] **Paso 3: Ejecutar build del dashboard para validar tipos**
+- [x] **Paso 3: Ejecutar build del dashboard para validar tipos**
   - Ejecutar: `pnpm --filter dashboard build`
   - Esperado: Compilación exitosa de TypeScript y Vite.
-- [ ] **Paso 4: Ejecutar linter**
+- [x] **Paso 4: Ejecutar linter**
   - Ejecutar: `pnpm lint`
   - Esperado: 0 errores, 0 advertencias.
-- [ ] **Paso 5: Commit**
+- [x] **Paso 5: Commit**
   ```bash
   git add apps/dashboard
   git commit -m "feat(dashboard): implement useWebRTCStream hook with 4.5s MJPEG fallback"
@@ -303,20 +303,20 @@ graph TD
   - Soporte accesible para WCAG 1.4.2 y adaptabilidad a `prefers-reduced-motion`.
   - Preservación completa de la cortina de privacidad Standby con overlay oscuro y botón de reanudación.
 
-- [ ] **Paso 1: Adaptar `VideoViewport.module.css` para el elemento `<video>`**
+- [x] **Paso 1: Adaptar `VideoViewport.module.css` para el elemento `<video>`**
   - Garantizar que `.videoFeed` mantenga `object-fit: fill` o `contain`, borde estilizado, aceleración por hardware (`will-change: transform`) y reglas para `prefers-reduced-motion: reduce`.
   - Agregar estilos CSS Modules para badge `.fallbackBadge` y controles de reintento.
-- [ ] **Paso 2: Modificar `VideoViewport.tsx` para integrar `<video>` y `useWebRTCStream`**
+- [x] **Paso 2: Modificar `VideoViewport.tsx` para integrar `<video>` y `useWebRTCStream`**
   - Reemplazar `imgRef` por `videoRef = useRef<HTMLVideoElement>(null)`.
   - Conectar `useWebRTCStream({ channel, videoRef, isStandby })`.
   - Vincular `handlers` y `transformStyle` de `useDigitalZoom` al elemento `<video>`.
   - En la barra superior HUD, mostrar badge con protocolo actual: `WebRTC (Baja Latencia)` o `MJPEG (Fallback)`.
   - Mostrar telemetría de latencia estimada si está disponible.
-- [ ] **Paso 3: Validar build y linter**
+- [x] **Paso 3: Validar build y linter**
   - Ejecutar: `pnpm --filter dashboard build`
   - Ejecutar: `pnpm lint`
   - Esperado: 0 errores, 0 advertencias.
-- [ ] **Paso 4: Commit**
+- [x] **Paso 4: Commit**
   ```bash
   git add apps/dashboard/src/components/VideoViewport
   git commit -m "feat(dashboard): upgrade VideoViewport to HTML5 video element with WebRTC"
@@ -339,17 +339,17 @@ graph TD
   - Cumplimiento de WCAG 1.4.2 Audio Control (silenciado por defecto para permitir autoplay sin bloqueo de navegador).
   - Sincronización perfecta de audio y video dentro del mismo stream WebRTC (cero desincronización labial).
 
-- [ ] **Paso 1: Modificar `MediaToolbar.tsx` para recibir props de audio de video**
+- [x] **Paso 1: Modificar `MediaToolbar.tsx` para recibir props de audio de video**
   - Retirar lógica de creación de fuente `/api/audio`.
   - Exponer callbacks `isMuted`, `volume`, `onToggleMute`, `onVolumeChange`.
-- [ ] **Paso 2: Conectar controles de audio en `App.tsx` al `videoRef` del `VideoViewport`**
+- [x] **Paso 2: Conectar controles de audio en `App.tsx` al `videoRef` del `VideoViewport`**
   - Controlar directamente las propiedades nativas del elemento `<video>`.
   - Si entra en modo Standby, forzar silenciado inmediato.
-- [ ] **Paso 3: Validar build y linter**
+- [x] **Paso 3: Validar build y linter**
   - Ejecutar: `pnpm --filter dashboard build`
   - Ejecutar: `pnpm lint`
   - Esperado: 0 errores, 0 advertencias.
-- [ ] **Paso 4: Commit**
+- [x] **Paso 4: Commit**
   ```bash
   git add apps/dashboard
   git commit -m "feat(dashboard): unify live audio controls directly with WebRTC video stream"
@@ -365,19 +365,19 @@ graph TD
 **Interfaces:**
 - Ejecución completa de suites de prueba, linter y comprobación de métricas de rendimiento.
 
-- [ ] **Paso 1: Ejecutar verificación de linter en todo el monorepo**
+- [x] **Paso 1: Ejecutar verificación de linter en todo el monorepo**
   - Ejecutar: `pnpm lint`
   - Esperado: Salida limpia con 0 errores y 0 advertencias de ESLint y SonarJS.
-- [ ] **Paso 2: Ejecutar pruebas unitarias de la API Fastify**
+- [x] **Paso 2: Ejecutar pruebas unitarias de la API Fastify**
   - Ejecutar: `pnpm --filter camera-api test`
   - Esperado: Todas las suites de prueba pasan en verde (`api.spec.ts`, `reboot-standby.spec.ts`, `webrtc-whep.spec.ts`, etc.).
-- [ ] **Paso 3: Ejecutar pruebas de la suite de Python**
+- [x] **Paso 3: Ejecutar pruebas de la suite de Python**
   - Ejecutar: `pnpm test:python`
   - Esperado: Todos los tests de pytest pasan.
-- [ ] **Paso 4: Ejecutar build de producción del Dashboard**
+- [x] **Paso 4: Ejecutar build de producción del Dashboard**
   - Ejecutar: `pnpm --filter dashboard build`
   - Esperado: Build de Vite completado sin errores de TypeScript ni assets faltantes.
-- [ ] **Paso 5: Protocolo de Verificación Manual de Latencia & Rendimiento**
+- [x] **Paso 5: Protocolo de Verificación Manual de Latencia & Rendimiento**
   - Desplegar `go2rtc` y `pnpm dev`.
   - Abrir el dashboard en navegador y reproducir en paralelo el stream RTSP en VLC (`rtsp://<camera-ip>:554/live/ch0`).
   - Colocar un cronómetro digital de milisegundos visible frente a la lente de la cámara.
@@ -385,7 +385,7 @@ graph TD
   - Verificar que la diferencia de tiempo entre el cronómetro físico y el cuadro en el dashboard sea **inferior a 150ms** (eliminando el retraso previo de 1.5s - 4s).
   - Verificar en el monitor del sistema (`htop`) que el uso de CPU del backend durante el streaming en 2K desciende a **menos del 2% de 1 núcleo** (vs 40-70% anterior).
   - Verificar en el navegador (`chrome://webrtc-internals`) que el jitter buffer se mantiene por debajo de 20ms con 0 frames caídos en red local.
-- [ ] **Paso 6: Commit de cierre de implementación**
+- [x] **Paso 6: Commit de cierre de implementación**
   ```bash
   git add .
   git commit -m "docs(streaming): verify and complete WebRTC streaming implementation"
