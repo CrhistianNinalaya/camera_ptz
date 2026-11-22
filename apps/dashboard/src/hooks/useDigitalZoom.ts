@@ -1,6 +1,48 @@
 import { useState, useRef, useCallback, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import { RotationAngle } from './useVideoOrientation';
 
 export type ZoomLevel = 1 | 2 | 4;
+
+export interface DigitalZoomOptions {
+  rotation?: RotationAngle;
+  isMirrored?: boolean;
+}
+
+export function transformScreenDeltaToVideoDelta(
+  deltaX: number,
+  deltaY: number,
+  rotation: RotationAngle = 0,
+  isMirrored = false
+): { deltaX: number; deltaY: number } {
+  let mappedX = deltaX;
+  let mappedY = deltaY;
+
+  switch (rotation) {
+    case 90:
+      mappedX = deltaY;
+      mappedY = -deltaX;
+      break;
+    case 180:
+      mappedX = -deltaX;
+      mappedY = -deltaY;
+      break;
+    case 270:
+      mappedX = -deltaY;
+      mappedY = deltaX;
+      break;
+    case 0:
+    default:
+      mappedX = deltaX;
+      mappedY = deltaY;
+      break;
+  }
+
+  if (isMirrored) {
+    mappedX = -mappedX;
+  }
+
+  return { deltaX: mappedX, deltaY: mappedY };
+}
 
 interface DigitalZoomState {
   zoom: ZoomLevel;
@@ -18,7 +60,8 @@ interface DigitalZoomState {
   };
 }
 
-export function useDigitalZoom(): DigitalZoomState {
+export function useDigitalZoom(options: DigitalZoomOptions = {}): DigitalZoomState {
+  const { rotation = 0, isMirrored = false } = options;
   const [zoom, setZoomState] = useState<ZoomLevel>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -79,15 +122,22 @@ export function useDigitalZoom(): DigitalZoomState {
     const deltaXPercent = (deltaXPixels / rect.width) * 100;
     const deltaYPercent = (deltaYPixels / rect.height) * 100;
 
+    const transformed = transformScreenDeltaToVideoDelta(
+      deltaXPercent,
+      deltaYPercent,
+      rotation,
+      isMirrored
+    );
+
     const maxPan = getMaxPan(zoom);
-    const targetX = dragStartRef.current.startPanX + deltaXPercent;
-    const targetY = dragStartRef.current.startPanY + deltaYPercent;
+    const targetX = dragStartRef.current.startPanX + transformed.deltaX;
+    const targetY = dragStartRef.current.startPanY + transformed.deltaY;
 
     setPan({
       x: Math.max(-maxPan, Math.min(maxPan, targetX)),
       y: Math.max(-maxPan, Math.min(maxPan, targetY)),
     });
-  }, [zoom]);
+  }, [zoom, rotation, isMirrored]);
 
   const onPointerUp = useCallback((e: ReactPointerEvent<HTMLElement>) => {
     if (!dragStartRef.current) return;
