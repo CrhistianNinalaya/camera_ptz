@@ -61,9 +61,17 @@ export class MJPEGBroadcaster {
       this.startProcess();
     }
 
-    res.on('close', () => {
+    const cleanup = () => {
       this.removeSubscriber(id);
-    });
+    };
+
+    res.on('close', cleanup);
+    res.on('error', cleanup);
+    res.on('finish', cleanup);
+    if (res.socket) {
+      res.socket.on('close', cleanup);
+      res.socket.on('error', cleanup);
+    }
   }
 
   public removeSubscriber(id: string): void {
@@ -161,6 +169,10 @@ export class MJPEGBroadcaster {
     const packet = Buffer.concat([header, frame, footer]);
 
     for (const [id, client] of this.subscribers.entries()) {
+      if (client.res.destroyed || client.res.writableEnded) {
+        this.removeSubscriber(id);
+        continue;
+      }
       try {
         client.res.write(packet);
       } catch (err) {

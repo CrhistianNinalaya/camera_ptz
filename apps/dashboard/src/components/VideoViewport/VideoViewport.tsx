@@ -10,8 +10,9 @@ interface VideoViewportProps {
 
 export function VideoViewport({ channel, activeDirection, speedMode }: VideoViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const [streamError, setStreamError] = useState<boolean>(false);
-  const [streamKey, setStreamKey] = useState<number>(Date.now());
+  const [retryCount, setRetryCount] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   useEffect(() => {
@@ -25,10 +26,19 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
   }, []);
 
   useEffect(() => {
-    // Refresh stream timestamp when switching channels
+    // Reset error state when channel switches
     setStreamError(false);
-    setStreamKey(Date.now());
   }, [channel]);
+
+  // Abort stream cleanly when component unmounts
+  useEffect(() => {
+    const currentImg = imgRef.current;
+    return () => {
+      if (currentImg) {
+        currentImg.src = '';
+      }
+    };
+  }, []);
 
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
@@ -45,8 +55,11 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
 
   const retryStream = () => {
     setStreamError(false);
-    setStreamKey(Date.now());
+    setRetryCount((prev) => prev + 1);
   };
+
+  const retrySuffix = retryCount > 0 ? `&_r=${retryCount}` : '';
+  const streamSrc = `/api/stream?channel=${channel}${retrySuffix}`;
 
   return (
     <div className={styles.container} ref={containerRef}>
@@ -62,8 +75,8 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
         </div>
       ) : (
         <img
-          key={streamKey}
-          src={`/api/stream?channel=${channel}&_t=${streamKey}`}
+          ref={imgRef}
+          src={streamSrc}
           alt="Transmisión en vivo cámara PTZ"
           className={styles.videoFeed}
           onError={handleStreamError}
