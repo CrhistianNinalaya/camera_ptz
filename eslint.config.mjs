@@ -64,6 +64,58 @@ sonarjs.rules['alt-text'] = {
   },
 };
 
+// SonarQube rule S7786 (prefer TypeError over Error for type checks)
+sonarjs.rules['prefer-type-error'] = {
+  meta: {
+    type: 'suggestion',
+    docs: {
+      description: 'Generic Error should not be used for type checks, use TypeError instead',
+      url: 'https://sonarsource.github.io/rspec/#/rspec/S7786/javascript',
+    },
+    messages: {
+      useTypeError: '`new Error()` is too unspecific for a type check. Use `new TypeError()` instead.',
+    },
+  },
+  create(context) {
+    function isTypeCheck(node) {
+      if (!node) return false;
+      if (node.type === 'BinaryExpression' && ['typeof', 'instanceof'].includes(node.operator)) return true;
+      if (node.type === 'UnaryExpression' && node.operator === 'typeof') return true;
+      if (node.type === 'CallExpression') {
+        const callee = node.callee;
+        if (callee.type === 'MemberExpression') {
+          const obj = callee.object?.name;
+          const prop = callee.property?.name;
+          if ((obj === 'Number' && prop === 'isNaN') || (obj === 'Array' && prop === 'isArray')) return true;
+        }
+      }
+      if (node.type === 'LogicalExpression') {
+        return isTypeCheck(node.left) || isTypeCheck(node.right);
+      }
+      return false;
+    }
+
+    return {
+      IfStatement(node) {
+        if (!isTypeCheck(node.test)) return;
+        const checkThrow = (stmt) => {
+          if (!stmt) return;
+          if (stmt.type === 'ThrowStatement' && stmt.argument?.type === 'NewExpression' && stmt.argument.callee?.name === 'Error') {
+            context.report({
+              node: stmt.argument,
+              messageId: 'useTypeError',
+            });
+          }
+          if (stmt.type === 'BlockStatement') {
+            stmt.body.forEach(checkThrow);
+          }
+        };
+        checkThrow(node.consequent);
+      },
+    };
+  },
+};
+
 export default defineConfig([
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -109,6 +161,20 @@ export default defineConfig([
       // SonarQube async promise handling
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-misused-promises': 'warn',
+      // SonarQube S7773
+      'no-restricted-globals': [
+        'warn',
+        {
+          name: 'parseInt',
+          message: 'Prefer `Number.parseInt` over `parseInt`.',
+        },
+        {
+          name: 'parseFloat',
+          message: 'Prefer `Number.parseFloat` over `parseFloat`.',
+        },
+      ],
+      // SonarQube S7786
+      'sonarjs/prefer-type-error': 'warn',
     },
   },
   {
