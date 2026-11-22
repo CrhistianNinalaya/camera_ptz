@@ -1,4 +1,5 @@
 import React from 'react';
+import { RefreshCw, AlertTriangle, Activity } from 'lucide-react';
 import { CameraApiInfo } from '../../hooks/useCameraInfo';
 import styles from './InfoPanel.module.css';
 
@@ -9,33 +10,77 @@ interface InfoPanelProps {
   onRefresh: () => void;
 }
 
+function ErrorPanel({ error, loading, onRefresh }: { error: string; loading: boolean; onRefresh: () => void }) {
+  return (
+    <div className={styles.panel}>
+      <div className={styles.panelTitle}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Activity size={16} /> Telemetría de Hardware
+        </span>
+        <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
+          <RefreshCw size={12} className={loading ? styles.spinIcon : undefined} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
+          {loading ? 'Reintentando...' : 'Reintentar'}
+        </button>
+      </div>
+      <div className={styles.errorBanner}>
+        <AlertTriangle size={15} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
+        Error de comunicación con API: {error}
+      </div>
+    </div>
+  );
+}
+
+function CapabilitySection({
+  capabilities,
+  onvifAlive,
+  rtspAlive,
+}: {
+  capabilities?: CameraApiInfo['capabilities'];
+  onvifAlive: boolean;
+  rtspAlive: boolean;
+}) {
+  const ptzActive = Boolean(capabilities?.ptzContinuousMove && onvifAlive);
+  const ptzText = onvifAlive ? '✓ PTZ (PT4S)' : '✗ PTZ Bloqueado';
+  const rtspText = rtspAlive ? '✓ RTSP H.264' : '✗ RTSP Desconectado';
+
+  return (
+    <div className={styles.capabilitiesSection}>
+      <span className={styles.cardLabel}>Capacidades ONVIF / RTSP</span>
+      <div className={styles.capabilityPills}>
+        <span className={`${styles.pill} ${ptzActive ? styles.pillActive : ''}`}>
+          {ptzText}
+        </span>
+        <span className={`${styles.pill} ${capabilities?.auxiliaryCommandsSupported ? styles.pillActive : ''}`}>
+          ✓ Luz Auxiliar (LDR)
+        </span>
+        <span className={`${styles.pill} ${capabilities?.motionEventsSupported ? styles.pillActive : ''}`}>
+          ✓ Eventos ONVIF WS
+        </span>
+        <span className={`${styles.pill} ${rtspAlive ? styles.pillActive : ''}`}>
+          {rtspText}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
   if (error) {
-    return (
-      <div className={styles.panel}>
-        <div className={styles.panelTitle}>
-          <span>Telemetría de Hardware</span>
-          <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
-            {loading ? 'Reintentando...' : 'Reintentar'}
-          </button>
-        </div>
-        <div className={styles.errorBanner}>
-          ⚠️ Error de comunicación con API: {error}
-        </div>
-      </div>
-    );
+    return <ErrorPanel error={error} loading={loading} onRefresh={onRefresh} />;
   }
 
   const camera = info?.camera;
-  const capabilities = info?.capabilities;
-  const onvifAlive = camera?.onvifAlive ?? false;
-  const rtspAlive = camera?.rtspAlive ?? false;
+  const onvifAlive = Boolean(camera?.onvifAlive);
+  const rtspAlive = Boolean(camera?.rtspAlive);
 
   return (
     <div className={styles.panel}>
       <div className={styles.panelTitle}>
-        <span>Telemetría de Hardware</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Activity size={16} /> Telemetría de Hardware
+        </span>
         <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
+          <RefreshCw size={12} className={loading ? styles.spinIcon : undefined} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
           {loading ? 'Actualizando...' : 'Actualizar'}
         </button>
       </div>
@@ -63,23 +108,11 @@ export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
         </div>
       </div>
 
-      <div className={styles.capabilitiesSection}>
-        <span className={styles.cardLabel}>Capacidades ONVIF / RTSP</span>
-        <div className={styles.capabilityPills}>
-          <span className={`${styles.pill} ${capabilities?.ptzContinuousMove && onvifAlive ? styles.pillActive : ''}`}>
-            {onvifAlive ? '✓ PTZ (PT4S)' : '✗ PTZ Bloqueado'}
-          </span>
-          <span className={`${styles.pill} ${capabilities?.auxiliaryCommandsSupported ? styles.pillActive : ''}`}>
-            ✓ Luz Auxiliar (LDR)
-          </span>
-          <span className={`${styles.pill} ${capabilities?.motionEventsSupported ? styles.pillActive : ''}`}>
-            ✓ Eventos ONVIF WS
-          </span>
-          <span className={`${styles.pill} ${rtspAlive ? styles.pillActive : ''}`}>
-            {rtspAlive ? '✓ RTSP H.264' : '✗ RTSP Desconectado'}
-          </span>
-        </div>
-      </div>
+      <CapabilitySection
+        capabilities={info?.capabilities}
+        onvifAlive={onvifAlive}
+        rtspAlive={rtspAlive}
+      />
     </div>
   );
 }

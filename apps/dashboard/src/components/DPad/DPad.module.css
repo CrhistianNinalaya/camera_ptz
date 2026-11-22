@@ -76,11 +76,14 @@
 .stopBtn {
   grid-column: 2;
   grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   background: rgba(239, 68, 68, 0.2);
   border-color: var(--accent-red);
   color: var(--accent-red);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.65rem;
   font-weight: 800;
 }
 

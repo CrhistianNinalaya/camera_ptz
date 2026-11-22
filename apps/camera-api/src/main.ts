@@ -5,6 +5,7 @@ import { OnvifClient } from './onvif/client';
 import { PTZService } from './ptz/service';
 import { ptzRoutes } from './routes/ptz.routes';
 import { streamRoutes } from './routes/stream.routes';
+import { mjpegBroadcaster } from './stream/mjpeg-broadcaster';
 
 export async function buildApp() {
   const fastify = Fastify({
@@ -13,10 +14,31 @@ export async function buildApp() {
     },
   });
 
-  // Enable CORS for frontend dashboard
+  const allowedOrigins = process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
+    : [
+        'http://localhost:3000',
+        'http://127.0.0.1:3000',
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+      ];
+
+  // Enable CORS with restricted origin verification (SEC-02)
   await fastify.register(cors, {
-    origin: true,
+    origin: (origin, cb) => {
+      // Allow requests with no origin (curl, local tests) or permitted domains
+      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV === 'test') {
+        cb(null, true);
+        return;
+      }
+      cb(new Error('Not allowed by CORS'), false);
+    },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  });
+
+  // Gracefully terminate child processes on server close (COD-02)
+  fastify.addHook('onClose', async () => {
+    mjpegBroadcaster.stop();
   });
 
   // Initialize ONVIF Client & PTZ Service
@@ -36,6 +58,16 @@ export async function buildApp() {
 async function start() {
   try {
     const app = await buildApp();
+
+    const shutdown = async () => {
+      console.log('\n[Main] Graceful shutdown initiated. Cleaning up child processes...');
+      await app.close();
+      process.exit(0);
+    };
+
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+
     await app.listen({ port: config.port, host: config.host });
 
     console.log(`
@@ -63,3 +95,4 @@ async function start() {
 if (process.env.NODE_ENV !== 'test') {
   start();
 }
+

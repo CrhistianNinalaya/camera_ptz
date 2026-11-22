@@ -33,6 +33,9 @@
 }
 
 .toggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 14px;
   border-radius: calc(var(--radius-sm) - 2px);
   font-size: 0.8rem;
@@ -79,4 +82,23 @@
 .volumeSlider {
   width: 90px;
   cursor: pointer;
+}
+
+.spinIcon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.auxNotice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--accent-amber);
+  font-family: var(--font-mono);
 }

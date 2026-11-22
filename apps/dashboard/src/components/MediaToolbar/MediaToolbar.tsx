@@ -1,4 +1,15 @@
 import React, { useState, useRef } from 'react';
+import {
+  Video,
+  Zap,
+  Volume2,
+  VolumeX,
+  Camera,
+  Loader2,
+  Lightbulb,
+  LightbulbOff,
+  AlertCircle,
+} from 'lucide-react';
 import { StreamChannel } from '@camera/shared';
 import styles from './MediaToolbar.module.css';
 
@@ -93,13 +104,13 @@ export function MediaToolbar({
             className={`${styles.toggleBtn} ${currentChannel === 'main' ? styles.activeToggle : ''}`}
             onClick={() => onChannelChange('main')}
           >
-            🎬 2K Principal
+            <Video size={14} /> 2K Principal
           </button>
           <button
             className={`${styles.toggleBtn} ${currentChannel === 'sub' ? styles.activeToggle : ''}`}
             onClick={() => onChannelChange('sub')}
           >
-            ⚡ 360p Fluido
+            <Zap size={14} /> 360p Fluido
           </button>
         </div>
       </div>
@@ -112,7 +123,15 @@ export function MediaToolbar({
           onClick={toggleAudio}
           title={audioPlaying ? 'Silenciar micrófono' : 'Escuchar audio en vivo'}
         >
-          {audioPlaying ? '🔊 Audio Activo' : '🔇 Audio Silenciado'}
+          {audioPlaying ? (
+            <>
+              <Volume2 size={16} /> Audio Activo
+            </>
+          ) : (
+            <>
+              <VolumeX size={16} /> Audio Silenciado
+            </>
+          )}
         </button>
         {audioPlaying && (
           <input
@@ -136,7 +155,15 @@ export function MediaToolbar({
           disabled={isCapturing}
           title="Descargar foto JPEG instantánea"
         >
-          📸 {isCapturing ? 'Capturando...' : 'Foto Snapshot'}
+          {isCapturing ? (
+            <>
+              <Loader2 size={16} className={styles.spinIcon} /> Capturando...
+            </>
+          ) : (
+            <>
+              <Camera size={16} /> Foto Snapshot
+            </>
+          )}
         </button>
 
         <button
@@ -144,13 +171,22 @@ export function MediaToolbar({
           onClick={handleToggleLight}
           title="Enviar comando auxiliar de luz ONVIF"
         >
-          💡 {lightActive ? 'Luz ON' : 'Luz OFF'}
+          {lightActive ? (
+            <>
+              <Lightbulb size={16} /> Luz ON
+            </>
+          ) : (
+            <>
+              <LightbulbOff size={16} /> Luz OFF
+            </>
+          )}
         </button>
       </div>
 
       {auxNotice && (
-        <div style={{ width: '100%', fontSize: '0.8rem', color: 'var(--accent-amber)', fontFamily: 'var(--font-mono)' }}>
-          ⚠️ Aviso Hardware: {auxNotice}
+        <div className={styles.auxNotice}>
+          <AlertCircle size={14} />
+          <span>Aviso Hardware: {auxNotice}</span>
         </div>
       )}
     </div>

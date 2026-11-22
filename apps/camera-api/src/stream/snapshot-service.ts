@@ -1,8 +1,17 @@
 import { spawn } from 'node:child_process';
 import { getRtspUrl } from '../config';
 import { StreamChannel } from '@camera/shared';
+import { mjpegBroadcaster } from './mjpeg-broadcaster';
 
 export async function captureSnapshot(channel: StreamChannel = 'main'): Promise<Buffer> {
+  // If broadcaster is actively receiving frames on the requested channel, serve latest frame from memory
+  if (mjpegBroadcaster.getActiveChannel() === channel) {
+    const cached = mjpegBroadcaster.getLastFrame();
+    if (cached && cached.length > 0) {
+      return cached;
+    }
+  }
+
   const rtspUrl = getRtspUrl(channel);
 
   return new Promise((resolve, reject) => {

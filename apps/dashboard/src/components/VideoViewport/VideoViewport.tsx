@@ -1,5 +1,14 @@
 import React, { useRef, useState, useEffect } from 'react';
+import {
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  RotateCcw,
+  ZoomIn,
+  Compass,
+} from 'lucide-react';
 import { StreamChannel, Direction } from '@camera/shared';
+import { useDigitalZoom } from '../../hooks/useDigitalZoom';
 import styles from './VideoViewport.module.css';
 
 interface VideoViewportProps {
@@ -14,6 +23,14 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
   const [streamError, setStreamError] = useState<boolean>(false);
   const [retryCount, setRetryCount] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+
+  const {
+    zoom,
+    setZoom,
+    resetZoom,
+    transformStyle,
+    handlers,
+  } = useDigitalZoom();
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -70,7 +87,7 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
         <div className={styles.centerLoading}>
           <p>Señal de video interrumpida o reconectando...</p>
           <button className={styles.fullscreenBtn} onClick={retryStream}>
-            Reconectar Flujo RTSP
+            <RefreshCw size={14} /> Reconectar Flujo RTSP
           </button>
         </div>
       ) : (
@@ -79,7 +96,10 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
           src={streamSrc}
           alt="Transmisión en vivo cámara PTZ"
           className={styles.videoFeed}
+          style={transformStyle}
           onError={handleStreamError}
+          draggable={false}
+          {...handlers}
         />
       )}
 
@@ -95,24 +115,61 @@ export function VideoViewport({ channel, activeDirection, speedMode }: VideoView
           </div>
         </div>
 
-        <button className={styles.fullscreenBtn} onClick={toggleFullscreen} title="Pantalla completa">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            {isFullscreen ? (
-              <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
-            ) : (
-              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+        <div className={styles.rightControls}>
+          {/* Digital Zoom Selector */}
+          <div className={styles.zoomControlGroup} title="Zoom digital interactivo">
+            <button
+              className={`${styles.zoomBtn} ${zoom === 1 ? styles.activeZoomBtn : ''}`}
+              onClick={() => setZoom(1)}
+              title="Zoom normal (1x)"
+            >
+              1x
+            </button>
+            <button
+              className={`${styles.zoomBtn} ${zoom === 2 ? styles.activeZoomBtn : ''}`}
+              onClick={() => setZoom(2)}
+              title="Zoom digital 2x"
+            >
+              2x
+            </button>
+            <button
+              className={`${styles.zoomBtn} ${zoom === 4 ? styles.activeZoomBtn : ''}`}
+              onClick={() => setZoom(4)}
+              title="Zoom digital 4x"
+            >
+              4x
+            </button>
+            {zoom > 1 && (
+              <button
+                className={styles.zoomBtn}
+                onClick={resetZoom}
+                title="Restablecer zoom a 1x"
+              >
+                <RotateCcw size={12} />
+              </button>
             )}
-          </svg>
-          {isFullscreen ? 'Salir' : 'Maximizar'}
-        </button>
+          </div>
+
+          {/* Fullscreen Toggle */}
+          <button className={styles.fullscreenBtn} onClick={toggleFullscreen} title="Pantalla completa">
+            {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+            {isFullscreen ? 'Salir' : 'Maximizar'}
+          </button>
+        </div>
       </div>
+
+      {/* Helper hint for digital pan when zoomed */}
+      {zoom > 1 && (
+        <div className={styles.zoomHint}>
+          <ZoomIn size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
+          Zoom {zoom}x: arrastra para encuadrar • doble clic para alternar
+        </div>
+      )}
 
       {/* Active Direction HUD */}
       {activeDirection && (
         <div className={styles.directionHud}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
+          <Compass size={15} />
           GIRANDO: {activeDirection.toUpperCase()} ({speedMode})
         </div>
       )}

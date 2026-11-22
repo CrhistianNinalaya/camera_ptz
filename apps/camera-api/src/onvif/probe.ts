@@ -26,6 +26,12 @@ async function pingHost(host: string): Promise<boolean> {
     return true;
   }
 
+  // Validate format to prevent command/argument injection
+  const isValidIpv4 = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/.test(host);
+  if (!isValidIpv4 && host !== 'localhost') {
+    return false;
+  }
+
   try {
     // 1 ICMP echo packet with 1 second deadline
     // Handled purely by the Linux kernel IP stack on the camera (ZERO user-space TCP sockets)

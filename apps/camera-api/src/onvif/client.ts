@@ -2,6 +2,15 @@ import http from 'node:http';
 import { AppConfig, getOnvifPtzUrl } from '../config';
 import { buildWSSecurityHeader } from './ws-security';
 
+export function escapeXml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 export class OnvifError extends Error {
   constructor(message: string, public readonly statusCode?: number, public readonly responseBody?: string) {
     super(message);
@@ -100,14 +109,16 @@ export class OnvifClient {
   public async continuousMove(x: number, y: number, timeout: string = 'PT4S'): Promise<string> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/ContinuousMove';
+    const safeProfile = escapeXml(this.config.profileToken);
+    const safeTimeout = /^[A-Z0-9.]+$/.test(timeout) ? timeout : 'PT4S';
 
     const body = `
       <tptz:ContinuousMove>
-        <tptz:ProfileToken>${this.config.profileToken}</tptz:ProfileToken>
+        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
         <tptz:Velocity>
           <tt:PanTilt x="${x.toFixed(2)}" y="${y.toFixed(2)}" space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace"/>
         </tptz:Velocity>
-        <tt:Timeout>${timeout}</tt:Timeout>
+        <tt:Timeout>${safeTimeout}</tt:Timeout>
       </tptz:ContinuousMove>
     `.trim();
 
@@ -117,10 +128,11 @@ export class OnvifClient {
   public async stop(panTilt: boolean = true): Promise<string> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/Stop';
+    const safeProfile = escapeXml(this.config.profileToken);
 
     const body = `
       <tptz:Stop>
-        <tptz:ProfileToken>${this.config.profileToken}</tptz:ProfileToken>
+        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
         <tptz:PanTilt>${panTilt ? 'true' : 'false'}</tptz:PanTilt>
       </tptz:Stop>
     `.trim();
@@ -131,10 +143,11 @@ export class OnvifClient {
   public async getStatus(): Promise<string> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/GetStatus';
+    const safeProfile = escapeXml(this.config.profileToken);
 
     const body = `
       <tptz:GetStatus>
-        <tptz:ProfileToken>${this.config.profileToken}</tptz:ProfileToken>
+        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
       </tptz:GetStatus>
     `.trim();
 
@@ -144,11 +157,13 @@ export class OnvifClient {
   public async sendAuxiliaryCommand(command: string): Promise<{ confirmed: boolean; rawResponse: string }> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/SendAuxiliaryCommand';
+    const safeProfile = escapeXml(this.config.profileToken);
+    const safeCommand = escapeXml(command);
 
     const body = `
       <tptz:SendAuxiliaryCommand>
-        <tptz:ProfileToken>${this.config.profileToken}</tptz:ProfileToken>
-        <tptz:AuxiliaryData>${command}</tptz:AuxiliaryData>
+        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
+        <tptz:AuxiliaryData>${safeCommand}</tptz:AuxiliaryData>
       </tptz:SendAuxiliaryCommand>
     `.trim();
 

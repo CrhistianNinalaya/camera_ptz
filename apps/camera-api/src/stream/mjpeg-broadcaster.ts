@@ -1,7 +1,12 @@
 import { ChildProcess, spawn } from 'node:child_process';
 import { ServerResponse } from 'node:http';
+import treeKill from 'tree-kill';
 import { StreamChannel } from '@camera/shared';
 import { getRtspUrl } from '../config';
+
+const SOI = Buffer.from([0xff, 0xd8]);
+const EOI = Buffer.from([0xff, 0xd9]);
+const MAX_BUFFER_SIZE = 5 * 1024 * 1024; // 5 MB guard against corrupted streams
 
 interface ClientSubscriber {
   id: string;
@@ -15,6 +20,11 @@ export class MJPEGBroadcaster {
   private buffer: Buffer = Buffer.alloc(0);
   private idleTimer: NodeJS.Timeout | null = null;
   private lastFrameTimestamp: number = 0;
+  private lastFrame: Buffer | null = null;
+
+  public getLastFrame(): Buffer | null {
+    return this.lastFrame;
+  }
 
   public isReceivingFrames(thresholdMs = 4500): boolean {
     return Date.now() - this.lastFrameTimestamp < thresholdMs;
@@ -112,46 +122,47 @@ export class MJPEGBroadcaster {
     this.ffmpegProcess.stdout?.on('data', (chunk: Buffer) => {
       this.buffer = Buffer.concat([this.buffer, chunk]);
 
-      let startIndex = 0;
-      while (startIndex < this.buffer.length) {
-        // Find SOI (Start Of Image) 0xFF 0xD8
-        const soi = this.buffer.indexOf(Buffer.from([0xff, 0xd8]), startIndex);
+      if (this.buffer.length > MAX_BUFFER_SIZE) {
+        console.warn('[MJPEGBroadcaster] Buffer overflow limit reached. Resetting stream buffer.');
+        this.buffer = Buffer.alloc(0);
+        return;
+      }
+
+      while (this.buffer.length >= 2) {
+        const soi = this.buffer.indexOf(SOI);
         if (soi === -1) {
-          // Keep only the last byte if it might be 0xFF
           const lastByte = this.buffer[this.buffer.length - 1];
           this.buffer = lastByte === 0xff ? Buffer.from([0xff]) : Buffer.alloc(0);
           break;
         }
 
-        // Find EOI (End Of Image) 0xFF 0xD9
-        const eoi = this.buffer.indexOf(Buffer.from([0xff, 0xd9]), soi + 2);
+        const eoi = this.buffer.indexOf(EOI, soi + 2);
         if (eoi === -1) {
-          // Incomplete frame, retain from SOI onwards
-          this.buffer = this.buffer.subarray(soi);
+          if (soi > 0) {
+            this.buffer = this.buffer.subarray(soi);
+          }
           break;
         }
 
         const frame = this.buffer.subarray(soi, eoi + 2);
         this.broadcastFrame(frame);
-
-        startIndex = eoi + 2;
-      }
-
-      if (startIndex >= this.buffer.length) {
-        this.buffer = Buffer.alloc(0);
+        this.buffer = this.buffer.subarray(eoi + 2);
       }
     });
 
-    this.ffmpegProcess.on('exit', (code) => {
+    const currentProc = this.ffmpegProcess;
+    currentProc.on('exit', (code) => {
       console.log(`[MJPEGBroadcaster] FFmpeg exited with code ${code}`);
-      this.ffmpegProcess = null;
-      if (this.subscribers.size > 0) {
-        console.log('[MJPEGBroadcaster] Reconnecting FFmpeg in 1s...');
-        setTimeout(() => {
-          if (this.subscribers.size > 0 && !this.ffmpegProcess) {
-            this.startProcess();
-          }
-        }, 1000);
+      if (this.ffmpegProcess === currentProc) {
+        this.ffmpegProcess = null;
+        if (this.subscribers.size > 0) {
+          console.log('[MJPEGBroadcaster] Reconnecting FFmpeg in 1s...');
+          setTimeout(() => {
+            if (this.subscribers.size > 0 && !this.ffmpegProcess) {
+              this.startProcess();
+            }
+          }, 1000);
+        }
       }
     });
 
@@ -161,6 +172,7 @@ export class MJPEGBroadcaster {
   }
 
   private broadcastFrame(frame: Buffer): void {
+    this.lastFrame = frame;
     this.lastFrameTimestamp = Date.now();
     const header = Buffer.from(
       `--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`
@@ -173,6 +185,10 @@ export class MJPEGBroadcaster {
         this.removeSubscriber(id);
         continue;
       }
+      if (client.res.writableNeedDrain) {
+        // Slow client buffer full: drop frame to prevent Node.js heap accumulation
+        continue;
+      }
       try {
         client.res.write(packet);
       } catch (err) {
@@ -182,9 +198,21 @@ export class MJPEGBroadcaster {
     }
   }
 
+  public stop(): void {
+    this.stopProcess();
+  }
+
   private stopProcess(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
     if (this.ffmpegProcess) {
-      this.ffmpegProcess.kill('SIGTERM');
+      if (this.ffmpegProcess.pid) {
+        treeKill(this.ffmpegProcess.pid, 'SIGTERM');
+      } else {
+        this.ffmpegProcess.kill('SIGTERM');
+      }
       this.ffmpegProcess = null;
     }
     this.buffer = Buffer.alloc(0);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Square } from 'lucide-react';
 import { Direction, SpeedMode } from '@camera/shared';
 import styles from './DPad.module.css';
 
@@ -82,9 +83,7 @@ export function DPad({
           onPointerCancel={handlePointerUp}
           title="Girar Arriba (W o Flecha Arriba)"
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="m18 15-6-6-6 6" />
-          </svg>
+          <ChevronUp size={24} strokeWidth={2.5} />
         </button>
 
         <button
@@ -94,9 +93,7 @@ export function DPad({
           onPointerCancel={handlePointerUp}
           title="Girar Izquierda (A o Flecha Izquierda)"
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="m15 18-6-6 6-6" />
-          </svg>
+          <ChevronLeft size={24} strokeWidth={2.5} />
         </button>
 
         <button
@@ -104,7 +101,8 @@ export function DPad({
           onClick={onStop}
           title="Parada Inmediata (Espacio)"
         >
-          STOP
+          <Square size={16} fill="currentColor" strokeWidth={0} />
+          <span>STOP</span>
         </button>
 
         <button
@@ -114,9 +112,7 @@ export function DPad({
           onPointerCancel={handlePointerUp}
           title="Girar Derecha (D o Flecha Derecha)"
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="m9 18 6-6-6-6" />
-          </svg>
+          <ChevronRight size={24} strokeWidth={2.5} />
         </button>
 
         <button
@@ -126,9 +122,7 @@ export function DPad({
           onPointerCancel={handlePointerUp}
           title="Girar Abajo (S o Flecha Abajo)"
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <ChevronDown size={24} strokeWidth={2.5} />
         </button>
       </div>
 

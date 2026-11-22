@@ -46,7 +46,7 @@ describe('Camera API Endpoints (Fastify inject)', () => {
       payload: { direction: 'invalid-dir' },
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain('Invalid or missing direction');
+    expect(res.json().message).toMatch(/direction/i);
   });
 
   it('POST /api/stream/switch should switch valid channel and reject invalid channel', async () => {

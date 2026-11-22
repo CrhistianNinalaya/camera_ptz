@@ -4,6 +4,7 @@ import { OnvifClient } from '../onvif/client';
 export class PTZService {
   private activeTimer: NodeJS.Timeout | null = null;
   private isMoving: boolean = false;
+  private isMoveInFlight: boolean = false;
   private isConnected: boolean = true;
   private lastDirection?: Direction;
   private currentSpeedMode: SpeedMode = 'gentle';
@@ -31,7 +32,7 @@ export class PTZService {
     const speedMode = payload.speedMode || this.currentSpeedMode;
     this.currentSpeedMode = speedMode;
 
-    const preset = SPEED_PRESETS[speedMode];
+    const preset = SPEED_PRESETS[speedMode] || SPEED_PRESETS.gentle;
     const speed = payload.speed !== undefined ? payload.speed : preset.speed;
     const duration = payload.duration !== undefined ? payload.duration : preset.duration;
 
@@ -60,12 +61,15 @@ export class PTZService {
         break;
     }
 
+    this.isMoveInFlight = true;
     try {
       await this.client.continuousMove(x, y, 'PT4S');
       this.isConnected = true;
     } catch (err) {
       this.isConnected = false;
       throw err;
+    } finally {
+      this.isMoveInFlight = false;
     }
 
     // If another command arrived while continuousMove was in-flight, discard this one
@@ -112,8 +116,8 @@ export class PTZService {
     }
     this.moveSequence++;
 
-    // Idempotency: avoid flooding the camera with SOAP Stop calls if it is already idle
-    if (!this.isMoving && !force) {
+    // Idempotency: avoid flooding the camera with SOAP Stop calls if it is already idle and no move in-flight
+    if (!this.isMoving && !this.isMoveInFlight && !force) {
       return {
         success: true,
         timestamp: this.lastActiveTimestamp || new Date().toISOString(),

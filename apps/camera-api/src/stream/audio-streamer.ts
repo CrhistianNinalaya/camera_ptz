@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { ServerResponse } from 'node:http';
+import treeKill from 'tree-kill';
 import { getRtspUrl } from '../config';
 
 export function streamAudio(res: ServerResponse, channel: 'main' | 'sub' = 'main'): void {
@@ -32,7 +33,11 @@ export function streamAudio(res: ServerResponse, channel: 'main' | 'sub' = 'main
 
   res.on('close', () => {
     console.log('[AudioStreamer] Audio client disconnected. Killing FFmpeg audio process.');
-    ffmpeg.kill('SIGTERM');
+    if (ffmpeg.pid) {
+      treeKill(ffmpeg.pid, 'SIGTERM');
+    } else {
+      ffmpeg.kill('SIGTERM');
+    }
   });
 
   ffmpeg.on('error', (err) => {

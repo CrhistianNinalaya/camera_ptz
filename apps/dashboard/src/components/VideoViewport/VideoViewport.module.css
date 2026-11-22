@@ -154,3 +154,63 @@
   align-items: center;
   gap: 8px;
 }
+
+.rightControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.zoomControlGroup {
+  display: flex;
+  align-items: center;
+  background: var(--bg-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+  backdrop-filter: blur(4px);
+}
+
+.zoomBtn {
+  padding: 4px 8px;
+  border-radius: calc(var(--radius-sm) - 2px);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all var(--transition-fast);
+}
+
+.zoomBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-elevated);
+}
+
+.activeZoomBtn {
+  background: var(--accent-cyan);
+  color: #05070a;
+  font-weight: 700;
+}
+
+.zoomHint {
+  position: absolute;
+  top: 56px;
+  right: 14px;
+  padding: 4px 10px;
+  background: var(--bg-overlay);
+  border: 1px dashed var(--accent-cyan);
+  border-radius: var(--radius-sm);
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+

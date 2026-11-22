@@ -1,6 +1,11 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { randomUUID } from 'node:crypto';
-import { STREAM_PROFILES, StreamChannel, SwitchChannelPayload } from '@camera/shared';
+import {
+  STREAM_PROFILES,
+  StreamChannel,
+  SwitchChannelPayload,
+  SwitchChannelSchema,
+} from '@camera/shared';
 import { mjpegBroadcaster } from '../stream/mjpeg-broadcaster';
 import { streamAudio } from '../stream/audio-streamer';
 import { captureSnapshot } from '../stream/snapshot-service';
@@ -14,7 +19,8 @@ export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
     // Live MJPEG Video Stream
   fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/stream', (request, reply) => {
     const channel = request.query.channel;
-    if (channel && (channel === 'main' || channel === 'sub')) {
+    // Only initialize channel if broadcaster has 0 active subscribers to avoid disrupting other clients
+    if (channel && (channel === 'main' || channel === 'sub') && mjpegBroadcaster.getSubscriberCount() === 0) {
       mjpegBroadcaster.setChannel(channel);
     }
 
@@ -31,19 +37,19 @@ export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
   });
 
   // Switch Stream Channel
-  fastify.post<{ Body: SwitchChannelPayload }>('/api/stream/switch', async (request, reply) => {
-    const { channel } = request.body || {};
-    if (channel !== 'main' && channel !== 'sub') {
-      return reply.status(400).send({ error: 'Invalid channel. Allowed values: main, sub' });
+  fastify.post<{ Body: SwitchChannelPayload }>(
+    '/api/stream/switch',
+    { schema: { body: SwitchChannelSchema } },
+    async (request, reply) => {
+      const { channel } = request.body;
+      mjpegBroadcaster.setChannel(channel);
+      return reply.send({
+        success: true,
+        channel,
+        streamInfo: STREAM_PROFILES[channel],
+      });
     }
-
-    mjpegBroadcaster.setChannel(channel);
-    return reply.send({
-      success: true,
-      channel,
-      streamInfo: STREAM_PROFILES[channel],
-    });
-  });
+  );
 
   // Instant Snapshot Download
   fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/snapshot', async (request, reply) => {
