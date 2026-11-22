@@ -27,9 +27,9 @@ Transition the live video and audio streaming pipeline to **WebRTC (Option 3)**,
 ## 2. Architectural Design & Invariants
 
 ### 2.1 WebRTC Protocol Standard: WHEP (RFC 9619)
-To adhere to the project constraint of **zero external networking libraries on the frontend** (see [AGENTS.md](file:///home/crhis/Documents/Dev/camera_ptz/AGENTS.md)), streaming will use the **WebRTC HTTP Egress Protocol (WHEP)**:
-- WHEP standardizes WebRTC signaling over standard HTTP `POST` requests exchanging Session Description Protocol (SDP) text.
-- The browser requires **zero third-party SDKs or client libraries**: it uses standard native `RTCPeerConnection` and standard `fetch()`.
+Streaming will use the **WebRTC HTTP Egress Protocol (WHEP - RFC 9619)**. With frontend logic and networking libraries permitted (only external CSS libraries are prohibited), the implementation benefits from flexible client architecture:
+- **Path A (Recommended - Lightweight WHEP Client Library):** Use a battle-tested, headless WHEP client library such as `@eyevinn/whep-client` (~3KB, zero CSS). This library manages Trickle ICE, SDP renegotiation, connection timeouts, and automatic reconnection out of the box with zero boilerplate.
+- **Path B (Zero-dependency Native WebRTC):** Alternatively, implement via native `RTCPeerConnection` and standard `fetch()` if a zero-dependency approach is preferred.
 
 ```
 ┌─────────────────┐       RTSP (H.264 + G.711a)        ┌────────────────────────────┐
@@ -42,17 +42,18 @@ To adhere to the project constraint of **zero external networking libraries on t
                                                                  │          ▼
 ┌──────────────────────────────────────────────────────┐       ┌────────────────────────────┐
 │ Fastify API (/api/webrtc/whep)                       │ <───> │ Web Browser Dashboard      │
-│ Orchestrates Channel Switch & Privacy Standby Lockout│       │ Native <video> (srcObject) │
+│ Orchestrates Channel Switch & Privacy Standby Lockout│       │ VideoViewport (<video>)    │
+│                                                      │       │ + @eyevinn/whep-client     │
 └──────────────────────────────────────────────────────┘       └────────────────────────────┘
 ```
 
 ### 2.2 System Invariants & Constraints Compliance
 1. **PTZ Socket Safety (Port 8899):** The ONVIF daemon on port 8899 remains completely isolated and single-threaded. WebRTC affects only media egress (port 554 RTSP and WebRTC UDP ports). Inter-request delays (>= 120ms) and PTZ safety guarantees remain intact.
-2. **Frontend Architecture:**
-   - Zero external networking libraries: only native `RTCPeerConnection`, `MediaStream`, and `fetch` with `AbortController`.
-   - Zero external CSS libraries: 100% CSS Modules + CSS variables.
-   - No `React.FC`.
-   - Standard HTML5 `<video>` element with explicit `playsInline`, `muted` by default (with user un-mute control compliant with WCAG 1.4.2 Audio Control), and integer dimensions preventing layout shift.
+2. **Frontend Architecture & Library Rules:**
+   - **Frontend libraries are permitted:** Logic, networking, utility, and media streaming libraries are fully allowed (e.g., `@eyevinn/whep-client`, `lucide-react`, headless helpers).
+   - **Zero external CSS libraries:** No Tailwind, Bootstrap, component frameworks with bundled CSS, or styled-components (100% CSS Modules + CSS variables only).
+   - **No `React.FC`:** Standard function component declarations only.
+   - **Standard HTML5 `<video>` element:** Explicit `playsInline`, `muted` by default (with user un-mute control compliant with WCAG 1.4.2 Audio Control), and integer dimensions preventing layout shift.
 3. **Monorepo Invariants:** Managed in Nx with `pnpm`. Fastify API unit tests, Python CLI tests, and frontend build must pass with 0 errors and 0 lint warnings.
 
 ---
@@ -123,20 +124,45 @@ Replace the legacy `<img />` tag with a modern, accessible `<video>` player:
 />
 ```
 
-### 5.2 Custom Hook: `useWebRTCStream.ts`
-Implement a resilient React hook following modern web standards:
+### 5.2 Hook Architecture: `useWebRTCStream.ts`
+
+Given that frontend logic/streaming libraries are permitted, the hook can leverage a dedicated headless client or implement native WebRTC:
+
+#### Path A: Utilizing `@eyevinn/whep-client` (Recommended)
+`@eyevinn/whep-client` is the industry-standard, lightweight (~3KB), headless WHEP client:
+```typescript
+import { WhepClient } from '@eyevinn/whep-client';
+
+// Simple, robust lifecycle managed by the library:
+const client = new WhepClient({
+  endpoint: `/api/webrtc/whep?channel=${channel}`,
+  videoElement: videoRef.current,
+  opts: {
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+  },
+});
+await client.load();
+```
+**Benefits:**
+- Automatically manages RFC 9619 compliant SDP exchange, Trickle ICE (`PATCH` requests), ICE restarts, and connection recovery.
+- Cuts frontend WebRTC custom boilerplate from ~150 lines down to ~40 lines.
+- Zero CSS footprint (100% logic and networking).
+
+#### Path B: Native `RTCPeerConnection` (Zero-dependency Alternative)
+If avoiding third-party packages is preferred, implement directly via native WebRTC APIs:
 - **Connection Lifecycle:**
   1. Instantiates `new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })`.
-  2. Adds a transceiver for incoming video (`direction: 'recvonly'`) and audio (`direction: 'recvonly'`).
+  2. Adds transceivers for incoming video and audio (`direction: 'recvonly'`).
   3. Calls `peerConnection.createOffer()`, sets `setLocalDescription()`.
   4. Dispatches SDP to `/api/webrtc/whep?channel=${channel}` via native `fetch()` with `AbortController`.
   5. Applies SDP Answer via `setRemoteDescription()`.
   6. Attaches `event.streams[0]` to `videoRef.current.srcObject`.
 - **ICE Disconnection & Auto-Recovery:**
   - Listens to `connectionstatechange` and `iceconnectionstatechange`.
-  - If state enters `'disconnected'` or `'failed'`, initiates automatic reconnection with exponential backoff (1s, 2s, 5s).
-- **Graceful Fallback to MJPEG:**
-  - If WebRTC fails to establish a media track within 4.5 seconds (e.g., restrictive corporate NAT blocking UDP), automatically fallback to the legacy `/api/stream` MJPEG stream and display an indicator: `Streaming: MJPEG (Fallback)`.
+  - Reconnects automatically with exponential backoff on failure.
+
+#### Fallback Strategy (Applicable to both Paths)
+If WebRTC fails to establish a media track within 4.5 seconds (e.g., restrictive corporate NAT blocking UDP), automatically fallback to the legacy `/api/stream` MJPEG stream and display an indicator: `Streaming: MJPEG (Fallback)`.
 
 ### 5.3 Modern Web Standards & Audio Policy Handling
 1. **WCAG 1.4.2 Audio Control & Browser Autoplay Compliance:**
