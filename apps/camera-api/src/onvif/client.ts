@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { AppConfig, getOnvifPtzUrl } from '../config';
 import { buildWSSecurityHeader } from './ws-security';
 
@@ -25,7 +26,7 @@ export class OnvifClient {
     return task;
   }
 
-  private async executeSoapRequest(endpoint: string, action: string, bodyXml: string): Promise<string> {
+  private executeSoapRequest(endpoint: string, action: string, bodyXml: string): Promise<string> {
     const securityHeader = buildWSSecurityHeader(this.config.username, this.config.password);
 
     const soapEnvelope = `<?xml version="1.0" encoding="utf-8"?>
@@ -40,36 +41,60 @@ export class OnvifClient {
   </s:Body>
 </s:Envelope>`.trim();
 
-    const headers: Record<string, string> = {
-      'Content-Type': `application/soap+xml; charset=utf-8; action="${action}"`,
-    };
+    return new Promise((resolve, reject) => {
+      const u = new URL(endpoint);
+      const req = http.request(
+        {
+          hostname: u.hostname,
+          port: u.port || 8899,
+          path: u.pathname,
+          method: 'POST',
+          agent: false, // Disables socket pooling: fresh clean TCP connection per SOAP request
+          headers: {
+            'Content-Type': `application/soap+xml; charset=utf-8; action="${action}"`,
+            'Content-Length': Buffer.byteLength(soapEnvelope),
+            'Connection': 'close',
+          },
+          timeout: 5000,
+        },
+        (res) => {
+          let responseText = '';
+          res.setEncoding('utf-8');
+          res.on('data', (chunk) => {
+            responseText += chunk;
+          });
+          res.on('end', () => {
+            if (res.statusCode && (res.statusCode < 200 || res.statusCode >= 300)) {
+              reject(
+                new OnvifError(
+                  `ONVIF SOAP error: HTTP ${res.statusCode} ${res.statusMessage || ''}`,
+                  res.statusCode,
+                  responseText
+                )
+              );
+            } else {
+              resolve(responseText);
+            }
+          });
+        }
+      );
 
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: soapEnvelope,
-        signal: AbortSignal.timeout(5000),
+      req.on('error', (err) => {
+        reject(new OnvifError(`Network/Timeout error communicating with ONVIF camera: ${err.message}`));
       });
 
-      const responseText = await response.text();
-
-      if (!response.ok) {
-        throw new OnvifError(
-          `ONVIF SOAP error: HTTP ${response.status} ${response.statusText}`,
-          response.status,
-          responseText
+      req.on('timeout', () => {
+        req.destroy();
+        reject(
+          new OnvifError(
+            'Network/Timeout error communicating with ONVIF camera: The operation was aborted due to timeout'
+          )
         );
-      }
+      });
 
-      return responseText;
-    } catch (err: unknown) {
-      if (err instanceof OnvifError) {
-        throw err;
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      throw new OnvifError(`Network/Timeout error communicating with ONVIF camera: ${message}`);
-    }
+      req.write(soapEnvelope);
+      req.end();
+    });
   }
 
   public async continuousMove(x: number, y: number, timeout: string = 'PT4S'): Promise<string> {
