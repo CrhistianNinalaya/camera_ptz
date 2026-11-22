@@ -83,22 +83,24 @@ Cualquier biblioteca propuesta debe superar los siguientes 5 filtros de compatib
   - Resuelve el hallazgo **SEC-01** (Inyección SOAP en comandos auxiliares) al escapar automáticamente entidades XML (`<`, `>`, `&`, `"`, `'`).
   - Sustituye expresiones regulares frágiles por un parser estructurado que convierte respuestas SOAP de la cámara en objetos JavaScript seguros.
   - Prepara la base para parsear respuestas de eventos ONVIF (`PullMessagesResponse`) y telemetría de dispositivo sin fallar ante variaciones de namespaces.
+* **Arquitectura de Integración:**
+  Encapsulada en el módulo dedicado `apps/camera-api/src/onvif/soap-serializer.ts`:
+  - `XMLParser`: Configurado con `removeNSPrefix: true`, `ignoreAttributes: false` y `trimValues: true`. Descompone árboles SOAP ONVIF y detecta/extrae fallos `<s:Fault>`.
+  - `XMLBuilder`: Construye cuerpos XML estructurados con escape automático de caracteres reservados (`&`, `<`, `>`, `"`, `'`).
+  - Utilizado directamente por `OnvifClient` para `continuousMove`, `stop`, `getStatus`, `sendAuxiliaryCommand` y `systemReboot`.
 * **Ejemplo de Integración:**
   ```typescript
-  // apps/camera-api/src/onvif/client.ts
+  // apps/camera-api/src/onvif/soap-serializer.ts
   import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 
-  const builder = new XMLBuilder({ ignoreAttributes: false, format: false });
-  const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: false });
+  const builder = new XMLBuilder({ ignoreAttributes: false, attributeNamePrefix: '@_', format: false });
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', removeNSPrefix: true, trimValues: true });
 
-  // Serialización inmune a inyección:
-  export function buildAuxiliarySoap(token: string, cmd: string): string {
-    return builder.build({
-      'tptz:SendAuxiliaryCommand': {
-        'tptz:ProfileToken': token,
-        'tptz:AuxiliaryData': cmd, // Caracteres <, >, & se escapan de forma automática
-      },
-    });
+  // Serialización y parseo seguro sin regex frágiles:
+  export class SoapSerializer {
+    public static parse<T>(rawXml: string): T { ... }
+    public static buildBody(rootTag: string, content: Record<string, unknown>): string { ... }
+    public static extractFault(rawXml: string): string | null { ... }
   }
   ```
 

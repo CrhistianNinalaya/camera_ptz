@@ -105,6 +105,25 @@ describe('SoapSerializer', () => {
       expect(xml).toContain('&lt;test&gt;&amp;&quot;injection&quot;&apos;');
       expect(xml).not.toContain('<test>');
     });
+
+    it('should build XML element with attributes when prefixed with @_', () => {
+      const xml = SoapSerializer.buildBody('tptz:ContinuousMove', {
+        'tptz:ProfileToken': 'prof0',
+        'tptz:Velocity': {
+          'tt:PanTilt': {
+            '@_x': '0.50',
+            '@_y': '-0.50',
+            '@_space': 'http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace',
+          },
+        },
+        'tt:Timeout': 'PT4S',
+      });
+
+      expect(xml).toContain('x="0.50"');
+      expect(xml).toContain('y="-0.50"');
+      expect(xml).toContain('space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace"');
+      expect(xml).toContain('<tt:Timeout>PT4S</tt:Timeout>');
+    });
   });
 
   describe('buildEnvelope()', () => {

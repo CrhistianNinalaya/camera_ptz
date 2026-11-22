@@ -206,7 +206,7 @@ Las tareas de mitigación de este documento fueron ejecutadas y completadas en 3
    - **BUG-03**: Flag `isMoveInFlight` y fallback en presets de velocidad PTZ.
    - **COD-02**: Manejadores de señal `SIGTERM`/`SIGINT` y hook `onClose` con `tree-kill`.
 2. **Fase de Seguridad y Blindaje [COMPLETADA]:**
-   - **SEC-01**: Sanitización con `escapeXml()` en envelopes ONVIF de comandos auxiliares y timeout.
+   - **SEC-01**: Arquitectura `SoapSerializer` (`fast-xml-parser`) con escape automático de entidades XML, parseo tipado sin regexes frágiles y extracción de fallos SOAP.
    - **SEC-02**: CORS restringido a orígenes del dashboard (`localhost:3000`, `localhost:5173`, `*.trycloudflare.com`).
    - **SEC-03**: Snapshots resueltos en memoria (`mjpegBroadcaster.getLastFrame()`) sin sesiones RTSP adicionales.
    - **COD-01**: Esquemas de validación TypeBox en `libs/shared` y `@fastify/type-provider-typebox`.
