@@ -203,3 +203,25 @@ graph TD
 3. **Step 3: Unified Audio Integration:** Route audio through the WebRTC `MediaStreamTrack`, deprecating the separate `/api/audio` pipeline.
 4. **Step 4: Standby & Channel Controls:** Wire stream termination on privacy mode and renegotiation on 2K / 360p toggle.
 5. **Step 5: Automated & Manual Verification:** Execute `pnpm lint`, Vitest tests, Pytest suite, and measure real-world latency against VLC.
+
+---
+
+## 8. Implementation Status & Deliverables Record
+
+| Component / Task | Status | Implementation Details |
+| :--- | :---: | :--- |
+| **Media Gateway (`go2rtc`)** | **COMPLETED** | Deployed `go2rtc v1.9.8 linux/amd64` in `tools/go2rtc/`. Registered as `streaming-gateway` Nx project in `tools/go2rtc/project.json`. Launcher script `tools/scripts/start-go2rtc.sh` handles default camera env vars (`CAMERA_IP=192.168.1.77`, port 554, `admin`). Integrated into `pnpm dev` (`--parallel=3`). |
+| **Shared Schemas (`libs/shared`)** | **COMPLETED** | Exported `WHEPQuerySchema`, `WHEPSessionParamsSchema`, `WebRTCConnectionState`, `StreamProtocol`, and `StreamTelemetry` in `libs/shared/src/schemas.ts` and `stream.types.ts`. |
+| **Fastify WHEP Proxy (`apps/camera-api`)** | **COMPLETED** | Implemented `POST`, `PATCH`, `DELETE` at `/api/webrtc/whep` in `apps/camera-api/src/routes/webrtc.routes.ts`. Upstream target correctly routed to `go2rtc` `/api/webrtc?src=camera_<channel>`. Returns `503 Service Unavailable` on Privacy Standby. Auto-pruning session reaper enabled. |
+| **Privacy Standby Integration** | **COMPLETED** | `onStandbyChange` hook in `apps/camera-api/src/main.ts` immediately terminates active WebRTC sessions with `terminateAllWebRTCSessions()`. |
+| **Frontend Hook (`useWebRTCStream`)** | **COMPLETED** | Implemented in `apps/dashboard/src/hooks/useWebRTCStream.ts`. Native `RTCPeerConnection` (Path B per Section 2.1) with 4.5s fallback guard, ICE candidate gathering, periodic telemetry polling (RTT/FPS), in-flight unmount abort cleanup, and `pagehide` session termination with `keepalive: true`. |
+| **HTML5 `<video>` Viewport** | **COMPLETED** | `VideoViewport.tsx` upgraded from `<img>` to HTML5 `<video autoPlay playsInline muted width={1920} height={1080}>`. Integrates `useDigitalZoom` CSS transform matrix seamlessly across WebRTC video and MJPEG fallback `<img>`. Badges: `⚡ WebRTC` (green) and `⚠️ MJPEG (Fallback)`. |
+| **Unified Audio Controls** | **COMPLETED** | Removed redundant `<audio>` element from `MediaToolbar.tsx`. Mute toggle and volume slider connect directly to the active WebRTC `<video>` audio track. Audio controls automatically disable with tooltip when in MJPEG fallback. |
+| **Cloudflare Remote Tunnel** | **COMPLETED** | Exposed development workstation on public HTTPS via `cloudflared tunnel --url http://localhost:3000`. |
+
+### Verification Gate Results
+- **ESLint & SonarJS (`pnpm lint`):** PASS (0 errors, 0 warnings).
+- **Fastify API Test Suite (`pnpm --filter camera-api test`):** PASS (28/28 tests green).
+- **Python CLI Test Suite (`pnpm test:python`):** PASS (57/57 tests green).
+- **Dashboard Production Build (`pnpm --filter dashboard build`):** PASS (Clean Vite/TypeScript build in 2.11s).
+

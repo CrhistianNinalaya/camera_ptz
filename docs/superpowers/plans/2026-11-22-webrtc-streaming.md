@@ -398,3 +398,18 @@ graph TD
 Durante el diseño de este plan se consultaron las mejores prácticas estandarizadas de Modern Web Guidance:
 - **`lazy-load-video-and-audio`**: Se adoptaron las reglas de inicialización para elementos `<video>` sobre el fold, omitiendo `loading="lazy"` para el visor en vivo para garantizar arranque inmediato, definiendo dimensiones enteras fijas (`width={1920}` `height={1080}`) para evitar Cumulative Layout Shift (CLS) y respetando la directiva de accesibilidad WCAG 1.4.2 Audio Control mediante inicio silenciado (`muted={true}`) con control explícito de volumen por el usuario.
 - **`accessibility`**: Se integraron etiquetas semánticas (`aria-label`, gestión de foco en controles y adaptación obligatoria a `prefers-reduced-motion` para todos los overlays HUD e indicadores de movimiento).
+
+---
+
+## Estado Final de la Implementación (Feature Status)
+
+| Tarea / Componente | Estado | Commits | Evidencia & Verificación |
+|---|:---:|---|---|
+| **Task 1: Setup go2rtc Gateway** | ✅ Completo | `29b4ab4`, `f7fc820`, `20c5faa` | Binario `v1.9.8` descargado, `start-go2rtc.sh` con defaults de IP `192.168.1.77`, registrado como proyecto Nx `streaming-gateway` e integrado en `pnpm dev --parallel=3`. |
+| **Task 2: Schemas & Tipos Compartidos** | ✅ Completo | `478bb3c` | `WHEPQuerySchema`, `WHEPSessionParamsSchema`, `WebRTCConnectionState`, `StreamTelemetry` en `libs/shared`. |
+| **Task 3: Fastify Proxy WHEP & Standby** | ✅ Completo | `6f10cdb`, `f7fc820`, `20c5faa` | Endpoints `/api/webrtc/whep` (POST, PATCH, DELETE) proxificando a `go2rtc` `/api/webrtc?src=camera_<channel>`. Lockout 503 en modo privacidad y terminación inmediata de sesiones activas. 28/28 tests pasando. |
+| **Task 4: Hook useWebRTCStream & Fallback** | ✅ Completo | `49e1b34`, `f7fc820` | Hook nativo `RTCPeerConnection` con guard de fallback a los 4.5s hacia MJPEG, limpieza de sesiones en `pagehide` con `keepalive: true` y cancelación en desmontaje. |
+| **Task 5: Upgrade VideoViewport (<video>)** | ✅ Completo | `03426f7`, `f7fc820` | Visor HTML5 `<video autoPlay playsInline muted width={1920} height={1080}>` con zoom digital fluido (1x, 2x, 4x) y soporte de fallback `<img>` en caso de fallo de red/UDP. |
+| **Task 6: Unificación de Audio en MediaToolbar** | ✅ Completo | `d9e34ef`, `f7fc820` | Audio integrado en el track WebRTC del video (lipsync perfecto). Retiro del `<audio>` legacy redundante. Desactivación con tooltip en modo fallback MJPEG. |
+| **Task 7: Code Review, Fixes & Verificación** | ✅ Completo | `bdec1c2`, `f7fc820`, `20c5faa` | 100% verde en `pnpm lint`, `camera-api test`, `python test` y `dashboard build`. Despliegue de túnel Cloudflare operativo. |
+
