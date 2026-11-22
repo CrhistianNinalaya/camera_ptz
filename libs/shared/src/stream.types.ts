@@ -65,3 +65,24 @@ export interface CameraInfo {
   isStandby?: boolean;
 }
 
+export type WebRTCConnectionState =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'fallback'
+  | 'error'
+  | 'standby';
+
+export type StreamProtocol = 'webrtc' | 'mjpeg';
+
+export interface StreamTelemetry {
+  latencyMs?: number;
+  rttMs?: number;
+  fps?: number;
+  packetLossRate?: number;
+  codec?: string;
+  bitrateKbps?: number;
+  jitterMs?: number;
+}
+
+

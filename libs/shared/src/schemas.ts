@@ -86,3 +86,22 @@ export const ErrorResponseSchema = Type.Object({
   statusCode: Type.Optional(Type.Number()),
 });
 
+export const WHEPQuerySchema = Type.Object(
+  {
+    channel: Type.Optional(StreamChannelSchema),
+  },
+  { additionalProperties: false }
+);
+
+export type WHEPQuery = Static<typeof WHEPQuerySchema>;
+
+export const WHEPSessionParamsSchema = Type.Object(
+  {
+    sessionId: Type.String({ minLength: 1 }),
+  },
+  { additionalProperties: false }
+);
+
+export type WHEPSessionParams = Static<typeof WHEPSessionParamsSchema>;
+
+
