@@ -10,10 +10,10 @@ interface DigitalZoomState {
   resetZoom: () => void;
   transformStyle: CSSProperties;
   handlers: {
-    onPointerDown: (e: ReactPointerEvent<HTMLDivElement | HTMLImageElement>) => void;
-    onPointerMove: (e: ReactPointerEvent<HTMLDivElement | HTMLImageElement>) => void;
-    onPointerUp: (e: ReactPointerEvent<HTMLDivElement | HTMLImageElement>) => void;
-    onPointerCancel: (e: ReactPointerEvent<HTMLDivElement | HTMLImageElement>) => void;
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void;
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => void;
+    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => void;
+    onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => void;
     onDoubleClick: () => void;
   };
 }
@@ -50,7 +50,7 @@ export function useDigitalZoom(): DigitalZoomState {
     setZoom(1);
   }, [setZoom]);
 
-  const onPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement | HTMLImageElement>) => {
+  const onPointerDown = useCallback((e: ReactPointerEvent<HTMLElement>) => {
     if (zoom <= 1) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -66,7 +66,7 @@ export function useDigitalZoom(): DigitalZoomState {
     };
   }, [zoom, pan]);
 
-  const onPointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement | HTMLImageElement>) => {
+  const onPointerMove = useCallback((e: ReactPointerEvent<HTMLElement>) => {
     if (!dragStartRef.current || zoom <= 1) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
@@ -89,7 +89,7 @@ export function useDigitalZoom(): DigitalZoomState {
     });
   }, [zoom]);
 
-  const onPointerUp = useCallback((e: ReactPointerEvent<HTMLDivElement | HTMLImageElement>) => {
+  const onPointerUp = useCallback((e: ReactPointerEvent<HTMLElement>) => {
     if (!dragStartRef.current) return;
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);

@@ -8,9 +8,14 @@ import {
   Compass,
   EyeOff,
   Shield,
+  Zap,
+  AlertTriangle,
+  Activity,
+  Loader2,
 } from 'lucide-react';
 import { StreamChannel, Direction } from '@camera/shared';
 import { useDigitalZoom } from '../../hooks/useDigitalZoom';
+import { useWebRTCStream } from '../../hooks/useWebRTCStream';
 import styles from './VideoViewport.module.css';
 
 interface VideoViewportProps {
@@ -20,6 +25,8 @@ interface VideoViewportProps {
   isStandby?: boolean;
   onToggleStandby?: () => void;
   isTogglingStandby?: boolean;
+  videoRef?: React.RefObject<HTMLVideoElement | null>;
+  isMuted?: boolean;
 }
 
 export function VideoViewport({
@@ -29,10 +36,15 @@ export function VideoViewport({
   isStandby = false,
   onToggleStandby,
   isTogglingStandby = false,
+  videoRef: externalVideoRef,
+  isMuted = true,
 }: VideoViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const internalVideoRef = useRef<HTMLVideoElement>(null);
+  const effectiveVideoRef = externalVideoRef ?? internalVideoRef;
   const imgRef = useRef<HTMLImageElement>(null);
-  const [streamError, setStreamError] = useState<boolean>(false);
+
+  const [mjpegError, setMjpegError] = useState<boolean>(false);
   const [retryCount, setRetryCount] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
@@ -43,6 +55,17 @@ export function VideoViewport({
     transformStyle,
     handlers,
   } = useDigitalZoom();
+
+  const {
+    connectionState,
+    isFallback,
+    retry: retryWebRTC,
+    telemetry,
+  } = useWebRTCStream({
+    channel,
+    videoRef: effectiveVideoRef,
+    isStandby,
+  });
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -55,21 +78,10 @@ export function VideoViewport({
   }, []);
 
   useEffect(() => {
-    // Reset error state when channel switches or when leaving standby
     if (!isStandby) {
-      setStreamError(false);
+      setMjpegError(false);
     }
   }, [channel, isStandby]);
-
-  // Abort stream cleanly when component unmounts
-  useEffect(() => {
-    const currentImg = imgRef.current;
-    return () => {
-      if (currentImg) {
-        currentImg.src = '';
-      }
-    };
-  }, []);
 
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
@@ -80,12 +92,12 @@ export function VideoViewport({
     }
   };
 
-  const handleStreamError = () => {
-    setStreamError(true);
+  const handleMjpegError = () => {
+    setMjpegError(true);
   };
 
-  const retryStream = () => {
-    setStreamError(false);
+  const retryMjpeg = () => {
+    setMjpegError(false);
     setRetryCount((prev) => prev + 1);
   };
 
@@ -119,28 +131,54 @@ export function VideoViewport({
       );
     }
 
-    if (streamError) {
+    if (isFallback) {
+      if (mjpegError) {
+        return (
+          <div className={styles.centerLoading}>
+            <p>Señal de video interrumpida o reconectando...</p>
+            <button className={styles.fullscreenBtn} onClick={retryMjpeg}>
+              <RefreshCw size={14} /> Reconectar Flujo MJPEG
+            </button>
+          </div>
+        );
+      }
+
       return (
-        <div className={styles.centerLoading}>
-          <p>Señal de video interrumpida o reconectando...</p>
-          <button className={styles.fullscreenBtn} onClick={retryStream}>
-            <RefreshCw size={14} /> Reconectar Flujo RTSP
-          </button>
-        </div>
+        <img
+          ref={imgRef}
+          src={streamSrc}
+          alt="Transmisión en vivo cámara PTZ (Fallback MJPEG)"
+          className={styles.videoFeed}
+          style={transformStyle}
+          onError={handleMjpegError}
+          draggable={false}
+          {...handlers}
+        />
       );
     }
 
     return (
-      <img
-        ref={imgRef}
-        src={streamSrc}
-        alt="Transmisión en vivo cámara PTZ"
-        className={styles.videoFeed}
-        style={transformStyle}
-        onError={handleStreamError}
-        draggable={false}
-        {...handlers}
-      />
+      <>
+        {connectionState === 'connecting' && (
+          <div className={styles.centerLoading} style={{ position: 'absolute', zIndex: 4 }}>
+            <Loader2 size={32} className={styles.spinner} />
+            <p style={{ margin: 0, fontSize: '0.85rem' }}>Conectando WebRTC baja latencia...</p>
+          </div>
+        )}
+        <video
+          ref={effectiveVideoRef}
+          className={styles.videoFeed}
+          style={transformStyle}
+          autoPlay
+          playsInline
+          muted={isMuted}
+          width={1920}
+          height={1080}
+          aria-label="Transmisión en vivo cámara PTZ WebRTC"
+          draggable={false}
+          {...handlers}
+        />
+      </>
     );
   };
 
@@ -165,12 +203,41 @@ export function VideoViewport({
               EN VIVO
             </div>
           )}
+
+          {!isStandby && !isFallback && (
+            <div className={styles.webrtcBadge} title="Protocolo WebRTC WHEP activo (Baja Latencia)">
+              <Zap size={12} /> WebRTC
+            </div>
+          )}
+
+          {!isStandby && isFallback && (
+            <div className={styles.fallbackBadge} title="WebRTC no disponible. Usando MJPEG de respaldo">
+              <AlertTriangle size={12} /> MJPEG (Fallback)
+            </div>
+          )}
+
+          {!isStandby && telemetry.rttMs !== undefined && (
+            <div className={styles.rttBadge} title="RTT estimado hacia gateway">
+              <Activity size={11} /> {telemetry.rttMs}ms
+            </div>
+          )}
+
           <div className={styles.resolutionBadge}>
             {channel === 'main' ? '2K HD (2304x1296)' : '360p Fluido (640x360)'}
           </div>
         </div>
 
         <div className={styles.rightControls}>
+          {!isStandby && isFallback && (
+            <button
+              className={styles.reconnectWebRtcBtn}
+              onClick={retryWebRTC}
+              title="Intentar reconectar con WebRTC"
+            >
+              <RefreshCw size={12} /> Reintentar WebRTC
+            </button>
+          )}
+
           {/* Digital Zoom Selector */}
           <div className={styles.zoomControlGroup} title="Zoom digital interactivo">
             <button
@@ -235,4 +302,3 @@ export function VideoViewport({
     </div>
   );
 }
-
