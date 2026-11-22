@@ -3,18 +3,6 @@ import { AppConfig, getOnvifPtzUrl, getOnvifDeviceUrl } from '../config';
 import { buildWSSecurityHeader } from './ws-security';
 import { SoapSerializer } from './soap-serializer';
 
-/**
- * @deprecated Manual XML escaping is superseded by structured serialization in `SoapSerializer`.
- * Retained solely for backwards compatibility with existing consumers.
- */
-export function escapeXml(unsafe: string): string {
-  return unsafe
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
 
 export class OnvifError extends Error {
   constructor(message: string, public readonly statusCode?: number, public readonly responseBody?: string) {
