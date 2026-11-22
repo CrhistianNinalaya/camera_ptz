@@ -412,6 +412,33 @@
   color: #fbbf24;
 }
 
+.enhancedCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  z-index: 2;
+  cursor: grab;
+}
+
+.casBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--bg-overlay);
+  border: 1px solid #a855f7;
+  border-radius: var(--radius-sm);
+  color: #c084fc;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.25);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .movingIndicator {
     animation: none;

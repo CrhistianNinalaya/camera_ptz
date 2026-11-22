@@ -12,10 +12,12 @@ import {
   AlertTriangle,
   Activity,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
 import { StreamChannel, Direction } from '@camera/shared';
 import { useDigitalZoom } from '../../hooks/useDigitalZoom';
 import { useWebRTCStream } from '../../hooks/useWebRTCStream';
+import { useVideoCanvasEnhancer } from '../../hooks/useVideoCanvasEnhancer';
 import styles from './VideoViewport.module.css';
 
 interface VideoViewportProps {
@@ -52,6 +54,7 @@ export function VideoViewport({
 
   const {
     zoom,
+    pan,
     setZoom,
     resetZoom,
     transformStyle,
@@ -67,6 +70,13 @@ export function VideoViewport({
     channel,
     videoRef: effectiveVideoRef,
     isStandby,
+  });
+
+  const { canvasRef, isEnhancedActive } = useVideoCanvasEnhancer({
+    videoRef: effectiveVideoRef,
+    zoom,
+    pan,
+    isEnabled: !isFallback && !isStandby,
   });
 
   useEffect(() => {
@@ -174,7 +184,7 @@ export function VideoViewport({
         <video
           ref={effectiveVideoRef}
           className={styles.videoFeed}
-          style={transformStyle}
+          style={isEnhancedActive ? { opacity: 0 } : transformStyle}
           autoPlay
           playsInline
           muted={isMuted}
@@ -184,6 +194,17 @@ export function VideoViewport({
           draggable={false}
           {...handlers}
         />
+        {isEnhancedActive && (
+          <canvas
+            ref={canvasRef}
+            className={styles.enhancedCanvas}
+            width={1920}
+            height={1080}
+            aria-label="Transmisión ampliada con enfoque adaptativo CAS"
+            draggable={false}
+            {...handlers}
+          />
+        )}
       </>
     );
   };
@@ -219,6 +240,12 @@ export function VideoViewport({
           {!isStandby && isFallback && (
             <div className={styles.fallbackBadge} title="WebRTC no disponible. Usando MJPEG de respaldo">
               <AlertTriangle size={12} /> MJPEG (Fallback)
+            </div>
+          )}
+
+          {!isStandby && isEnhancedActive && (
+            <div className={styles.casBadge} title="Enfoque adaptativo CAS activo (Super-resolución WebGL)">
+              <Sparkles size={12} /> CAS {zoom}x
             </div>
           )}
 
