@@ -50,6 +50,9 @@ importers:
       dotenv:
         specifier: ^16.4.7
         version: 16.4.7
+      fast-xml-builder:
+        specifier: ^1.3.2
+        version: 1.3.2
       fast-xml-parser:
         specifier: ^5.12.1
         version: 5.12.1
