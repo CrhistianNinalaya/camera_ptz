@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { AppConfig, getOnvifPtzUrl, getOnvifDeviceUrl } from '../config';
 import { buildWSSecurityHeader } from './ws-security';
+import { SoapSerializer } from './soap-serializer';
 
 export function escapeXml(unsafe: string): string {
   return unsafe
@@ -37,19 +38,7 @@ export class OnvifClient {
 
   private executeSoapRequest(endpoint: string, action: string, bodyXml: string): Promise<string> {
     const securityHeader = buildWSSecurityHeader(this.config.username, this.config.password);
-
-    const soapEnvelope = `<?xml version="1.0" encoding="utf-8"?>
-<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"
-            xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"
-            xmlns:tds="http://www.onvif.org/ver10/device/wsdl"
-            xmlns:tt="http://www.onvif.org/ver10/schema">
-  <s:Header>
-    ${securityHeader}
-  </s:Header>
-  <s:Body>
-    ${bodyXml}
-  </s:Body>
-</s:Envelope>`.trim();
+    const soapEnvelope = SoapSerializer.buildEnvelope(securityHeader, bodyXml);
 
     return new Promise((resolve, reject) => {
       const u = new URL(endpoint);
@@ -75,9 +64,11 @@ export class OnvifClient {
           });
           res.on('end', () => {
             if (res.statusCode && (res.statusCode < 200 || res.statusCode >= 300)) {
+              const fault = SoapSerializer.extractFault(responseText);
+              const statusDetails = fault ? `(${fault})` : (res.statusMessage || '');
               reject(
                 new OnvifError(
-                  `ONVIF SOAP error: HTTP ${res.statusCode} ${res.statusMessage || ''}`,
+                  `ONVIF SOAP error: HTTP ${res.statusCode} ${statusDetails}`.trim(),
                   res.statusCode,
                   responseText
                 )
@@ -110,18 +101,19 @@ export class OnvifClient {
   public async continuousMove(x: number, y: number, timeout: string = 'PT4S'): Promise<string> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/ContinuousMove';
-    const safeProfile = escapeXml(this.config.profileToken);
     const safeTimeout = /^[A-Z0-9.]+$/.test(timeout) ? timeout : 'PT4S';
 
-    const body = `
-      <tptz:ContinuousMove>
-        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
-        <tptz:Velocity>
-          <tt:PanTilt x="${x.toFixed(2)}" y="${y.toFixed(2)}" space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace"/>
-        </tptz:Velocity>
-        <tt:Timeout>${safeTimeout}</tt:Timeout>
-      </tptz:ContinuousMove>
-    `.trim();
+    const body = SoapSerializer.buildBody('tptz:ContinuousMove', {
+      'tptz:ProfileToken': this.config.profileToken,
+      'tptz:Velocity': {
+        'tt:PanTilt': {
+          '@_x': x.toFixed(2),
+          '@_y': y.toFixed(2),
+          '@_space': 'http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace',
+        },
+      },
+      'tt:Timeout': safeTimeout,
+    });
 
     return this.soapRequest(ptzEndpoint, action, body);
   }
@@ -129,14 +121,11 @@ export class OnvifClient {
   public async stop(panTilt: boolean = true): Promise<string> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/Stop';
-    const safeProfile = escapeXml(this.config.profileToken);
 
-    const body = `
-      <tptz:Stop>
-        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
-        <tptz:PanTilt>${panTilt ? 'true' : 'false'}</tptz:PanTilt>
-      </tptz:Stop>
-    `.trim();
+    const body = SoapSerializer.buildBody('tptz:Stop', {
+      'tptz:ProfileToken': this.config.profileToken,
+      'tptz:PanTilt': panTilt ? 'true' : 'false',
+    });
 
     return this.soapRequest(ptzEndpoint, action, body);
   }
@@ -144,13 +133,10 @@ export class OnvifClient {
   public async getStatus(): Promise<string> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/GetStatus';
-    const safeProfile = escapeXml(this.config.profileToken);
 
-    const body = `
-      <tptz:GetStatus>
-        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
-      </tptz:GetStatus>
-    `.trim();
+    const body = SoapSerializer.buildBody('tptz:GetStatus', {
+      'tptz:ProfileToken': this.config.profileToken,
+    });
 
     return this.soapRequest(ptzEndpoint, action, body);
   }
@@ -158,36 +144,65 @@ export class OnvifClient {
   public async sendAuxiliaryCommand(command: string): Promise<{ confirmed: boolean; rawResponse: string }> {
     const ptzEndpoint = getOnvifPtzUrl();
     const action = 'http://www.onvif.org/ver20/ptz/wsdl/SendAuxiliaryCommand';
-    const safeProfile = escapeXml(this.config.profileToken);
-    const safeCommand = escapeXml(command);
 
-    const body = `
-      <tptz:SendAuxiliaryCommand>
-        <tptz:ProfileToken>${safeProfile}</tptz:ProfileToken>
-        <tptz:AuxiliaryData>${safeCommand}</tptz:AuxiliaryData>
-      </tptz:SendAuxiliaryCommand>
-    `.trim();
+    const body = SoapSerializer.buildBody('tptz:SendAuxiliaryCommand', {
+      'tptz:ProfileToken': this.config.profileToken,
+      'tptz:AuxiliaryData': command,
+    });
 
     const response = await this.soapRequest(ptzEndpoint, action, body);
-    // Check if the response contains empty stub tag: <tptz:AuxiliaryResponse></tptz:AuxiliaryResponse> or <AuxiliaryResponse/>
-    const isEmptyStub = /<tptz:AuxiliaryResponse>\s*<\/tptz:AuxiliaryResponse>|<AuxiliaryResponse\s*\/>/.test(response);
+
+    let confirmed = false;
+    try {
+      const parsed = SoapSerializer.parse<Record<string, unknown>>(response);
+      const envelope = (parsed?.['Envelope'] as Record<string, unknown>) || parsed;
+      const bodyNode = (envelope?.['Body'] as Record<string, unknown>) || parsed;
+      const respNode = (bodyNode?.['SendAuxiliaryCommandResponse'] as Record<string, unknown>) ||
+        (parsed?.['SendAuxiliaryCommandResponse'] as Record<string, unknown>);
+      const auxResp = respNode?.['AuxiliaryResponse'];
+
+      if (typeof auxResp === 'string') {
+        confirmed = auxResp.trim().length > 0;
+      } else if (typeof auxResp === 'number' || typeof auxResp === 'boolean') {
+        confirmed = Boolean(auxResp);
+      }
+    } catch {
+      confirmed = false;
+    }
 
     return {
-      confirmed: !isEmptyStub,
+      confirmed,
       rawResponse: response,
     };
   }
 
-  public async systemReboot(): Promise<{ success: boolean; rawResponse: string }> {
+  public async systemReboot(): Promise<{ success: boolean; message?: string; rawResponse: string }> {
     const deviceEndpoint = getOnvifDeviceUrl();
     const action = 'http://www.onvif.org/ver10/device/wsdl/SystemReboot';
     const body = '<tds:SystemReboot/>';
 
     const response = await this.soapRequest(deviceEndpoint, action, body);
+    let message: string | undefined;
+
+    try {
+      const parsed = SoapSerializer.parse<Record<string, unknown>>(response);
+      const envelope = (parsed?.['Envelope'] as Record<string, unknown>) || parsed;
+      const bodyNode = (envelope?.['Body'] as Record<string, unknown>) || parsed;
+      const respNode = (bodyNode?.['SystemRebootResponse'] as Record<string, unknown>) ||
+        (parsed?.['SystemRebootResponse'] as Record<string, unknown>);
+      const msgNode = respNode?.['Message'];
+
+      if (typeof msgNode === 'string') {
+        message = msgNode;
+      }
+    } catch {
+      // Keep message undefined if parsing fails
+    }
+
     return {
       success: true,
+      message,
       rawResponse: response,
     };
   }
 }
-
