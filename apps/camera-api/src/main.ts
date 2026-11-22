@@ -20,6 +20,21 @@ export async function buildApp(options: AppOptions = {}) {
     },
   });
 
+  // Tolerate empty JSON bodies with Content-Type: application/json (defaults to {})
+  fastify.removeContentTypeParser('application/json');
+  fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    if (!body || (typeof body === 'string' && body.trim() === '')) {
+      return done(null, {});
+    }
+    try {
+      done(null, JSON.parse(body));
+    } catch (err: unknown) {
+      const syntaxError = err as Error & { statusCode?: number };
+      syntaxError.statusCode = 400;
+      done(syntaxError, undefined);
+    }
+  });
+
   const allowedOrigins = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
     : [

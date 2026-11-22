@@ -103,6 +103,21 @@ describe('Remote Reboot & Privacy Standby Endpoints', () => {
       expect(body.error).toMatch(/already in progress|reboot/i);
     });
 
+    it('should tolerate empty JSON body with Content-Type application/json without throwing 400', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/camera/reboot',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': '0',
+        },
+        payload: '',
+      });
+      // Should not throw 400 FST_ERR_CTP_EMPTY_JSON_BODY (rejection is 409 Conflict because previous reboot is in progress)
+      expect(res.statusCode).not.toBe(400);
+      expect(res.statusCode).toBe(409);
+    });
+
     it('GET /api/camera/reboot/status should report active reboot status', async () => {
       const res = await app.inject({
         method: 'GET',

@@ -390,6 +390,7 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: RebootModalPro
       const res = await fetch('/api/camera/reboot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
         signal: abortControllerRef.current.signal,
       });
 
