@@ -1,4 +1,5 @@
 import { XMLParser, XMLBuilder } from 'fast-xml-parser';
+import { ONVIF_WSDL } from './constants';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -102,9 +103,9 @@ export class SoapSerializer {
   public static buildEnvelope(securityHeaderXml: string, bodyXml: string): string {
     return `<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"
-            xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"
-            xmlns:tds="http://www.onvif.org/ver10/device/wsdl"
-            xmlns:tt="http://www.onvif.org/ver10/schema">
+            xmlns:tptz="${ONVIF_WSDL.PTZ_VER20}"
+            xmlns:tds="${ONVIF_WSDL.DEVICE_VER10}"
+            xmlns:tt="${ONVIF_WSDL.SCHEMA_VER10}">
   <s:Header>
     ${securityHeaderXml}
   </s:Header>

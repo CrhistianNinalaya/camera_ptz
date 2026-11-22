@@ -1,8 +1,9 @@
 import { OnvifCommand, OnvifServiceType } from './onvif-command.interface';
 import { SoapSerializer } from '../soap-serializer';
+import { ONVIF_WSDL } from '../constants';
 
 export class StopCommand implements OnvifCommand<string> {
-  public readonly action = 'http://www.onvif.org/ver20/ptz/wsdl/Stop';
+  public readonly action = `${ONVIF_WSDL.PTZ_VER20}/Stop`;
   public readonly serviceType: OnvifServiceType = 'ptz';
 
   constructor(

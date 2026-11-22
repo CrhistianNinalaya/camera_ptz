@@ -1,8 +1,9 @@
 import { OnvifCommand, OnvifServiceType } from './onvif-command.interface';
 import { SoapSerializer } from '../soap-serializer';
+import { ONVIF_WSDL } from '../constants';
 
 export class ContinuousMoveCommand implements OnvifCommand<string> {
-  public readonly action = 'http://www.onvif.org/ver20/ptz/wsdl/ContinuousMove';
+  public readonly action = `${ONVIF_WSDL.PTZ_VER20}/ContinuousMove`;
   public readonly serviceType: OnvifServiceType = 'ptz';
 
   constructor(
@@ -21,7 +22,7 @@ export class ContinuousMoveCommand implements OnvifCommand<string> {
         'tt:PanTilt': {
           '@_x': this.x.toFixed(2),
           '@_y': this.y.toFixed(2),
-          '@_space': 'http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace',
+          '@_space': ONVIF_WSDL.VELOCITY_SPACE,
         },
       },
       'tt:Timeout': safeTimeout,

@@ -1,5 +1,6 @@
 import { OnvifCommand, OnvifServiceType } from './onvif-command.interface';
 import { SoapSerializer } from '../soap-serializer';
+import { ONVIF_WSDL } from '../constants';
 
 export interface SystemRebootResult {
   success: boolean;
@@ -8,7 +9,7 @@ export interface SystemRebootResult {
 }
 
 export class SystemRebootCommand implements OnvifCommand<SystemRebootResult> {
-  public readonly action = 'http://www.onvif.org/ver10/device/wsdl/SystemReboot';
+  public readonly action = `${ONVIF_WSDL.DEVICE_VER10}/SystemReboot`;
   public readonly serviceType: OnvifServiceType = 'device';
 
   public buildBody(): string {
