@@ -1,5 +1,9 @@
 # Plan de Implementación: Nx Monorepo Fullstack (React + CSS Modules + Node.js/Fastify)
 
+> [!NOTE]
+> **Estado de Implementación:** **100% COMPLETADO Y OPERATIVO (2026-11-21)**.  
+> La migración completa a Nx Monorepo, la API de Fastify, la SPA de React 19 con CSS Modules nativos y la preservación del CLI en Python se encuentran en funcionamiento estable. Ver [README.md](../README.md).
+
 Transición de la solución de control y streaming de la cámara IP (Jooan JA-A1A) hacia una arquitectura moderna de **Monorepo en Nx** con **Fullstack TypeScript**:
 * **Frontend:** React + Vite + CSS Modules puros (cero librerías CSS, cero librerías de comunicación externa; Web APIs nativas).
 * **Backend:** Node.js + TypeScript con Fastify (SOAP ONVIF con WS-Security nativo `node:crypto`, Streaming Bridge FFmpeg no bloqueante con multiplexación 1-a-N).

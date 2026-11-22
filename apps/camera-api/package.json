@@ -5,6 +5,7 @@
   "main": "src/main.ts",
   "scripts": {
     "dev": "tsx watch src/main.ts",
+    "serve": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
     "test": "vitest run"
   },

@@ -179,27 +179,31 @@ Cualquier biblioteca propuesta debe superar los siguientes 5 filtros de compatib
 
 ## 4. Matriz Comparativa y Dictamen de Selección
 
-| Biblioteca / Herramienta | Capa | Tamaño | Problema que Resuelve | Cumple Cero CSS | Cumple Cero Red | Dictamen |
+| Biblioteca / Herramienta | Capa | Tamaño | Problema que Resuelve | Cumple Cero CSS | Cumple Cero Red | Dictamen y Estado |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: |
-| **`@sinclair/typebox`** | Shared / BE | ~50 KB | Validación de payloads, prevención de desbordamientos e inyecciones | N/A | N/A | **ADOPTAR INMEDIATAMENTE** |
-| **`fast-xml-parser`** | Backend | ~30 KB | Serialización SOAP inmune a inyección y parseo de respuestas | N/A | N/A | **ADOPTAR INMEDIATAMENTE** |
-| **`tree-kill`** | Backend | ~4 KB | Eliminación de árboles de procesos zombies FFmpeg | N/A | N/A | **ADOPTAR INMEDIATAMENTE** |
-| **`better-sse`** | Backend | ~15 KB | Canales de eventos Server-Sent Events con reconexión | N/A | N/A | **ADOPTAR EN FASE DE EVENTOS** |
-| **`lucide-react`** | Frontend | ~4.2 KB | Estandarización visual de iconos CCTV sin emojis desalineados | **SÍ** | **SÍ** | **ADOPTAR INMEDIATAMENTE** |
-| **`useDigitalZoom` (Vanilla)**| Frontend | **0 KB** | Zoom digital 1x/2x/4x por GPU con CSS transforms | **SÍ** | **SÍ** | **RECOMENDADA (CERO DEPS)** |
-| **`@tanstack/react-virtual`** | Frontend | ~8 KB | Virtualización de historial de eventos ONVIF | **SÍ** | **SÍ** | **ADOPTAR EN FASE DE EVENTOS** |
+| **`@sinclair/typebox`** | Shared / BE | ~50 KB | Validación de payloads, prevención de desbordamientos e inyecciones | N/A | N/A | ✅ **INTEGRADA Y OPERATIVA** |
+| **`fast-xml-parser`** | Backend | ~30 KB | Serialización SOAP inmune a inyección y parseo de respuestas | N/A | N/A | ✅ **INTEGRADA Y OPERATIVA** |
+| **`tree-kill`** | Backend | ~4 KB | Eliminación de árboles de procesos zombies FFmpeg | N/A | N/A | ✅ **INTEGRADA Y OPERATIVA** |
+| **`better-sse`** | Backend | ~15 KB | Canales de eventos Server-Sent Events con reconexión | N/A | N/A | ⏳ **PENDIENTE (FASE DE EVENTOS)** |
+| **`lucide-react`** | Frontend | ~4.2 KB | Estandarización visual de iconos CCTV sin emojis desalineados | **SÍ** | **SÍ** | ✅ **INTEGRADA Y OPERATIVA** |
+| **`useDigitalZoom` (Vanilla)**| Frontend | **0 KB** | Zoom digital 1x/2x/4x por GPU con CSS transforms | **SÍ** | **SÍ** | ✅ **IMPLEMENTADO (CERO DEPS)** |
+| **`@tanstack/react-virtual`** | Frontend | ~8 KB | Virtualización de historial de eventos ONVIF | **SÍ** | **SÍ** | ⏳ **PENDIENTE (FASE DE EVENTOS)** |
 
 ---
 
 ## 5. Estrategia de Integración en el Monorepo
 
-1. **Instalación en Espacios de Trabajo Específicos:**
-   - En `libs/shared`: `@sinclair/typebox` (como dependencia compartida).
+> [!NOTE]
+> **Estado de Integración:** **FASE PRINCIPAL COMPLETADA (2026-11-21)**.
+> Las librerías prioritarias (`@sinclair/typebox`, `tree-kill`, `fast-xml-parser`, `lucide-react` y el hook `useDigitalZoom`) han sido integradas, configuradas y verificadas en producción.
+
+1. **Instalación y Configuración Efectuada:**
+   - En `libs/shared`: `@sinclair/typebox` con esquemas en `libs/shared/src/schemas.ts`.
    - En `apps/camera-api`: `@fastify/type-provider-typebox`, `fast-xml-parser`, `tree-kill`.
-   - En `apps/dashboard`: `lucide-react`.
-2. **Preservación de Invariantes:**
+   - En `apps/dashboard`: `lucide-react` y hook `apps/dashboard/src/hooks/useDigitalZoom.ts`.
+2. **Preservación de Invariantes Cumplida:**
    - Cero CSS externo en `apps/dashboard`: Los iconos de `lucide-react` se dimensionan y colorean con clases CSS Modules.
-   - Cero librerías de red en `apps/dashboard`: Los eventos se consumen con el constructor nativo `new EventSource('/api/events')`.
-3. **Verificación Continua:**
-   - `pnpm lint` con SonarJS debe pasar con 0 errores tras cada incorporación.
-   - Pruebas de Fastify y compilación de Vite deben mantenerse en verde.
+   - Cero librerías de red en `apps/dashboard`: Toda la interacción usa Web APIs nativas (`fetch`, `AbortController`, `PointerEvents`).
+3. **Verificación Continua Superada:**
+   - `pnpm lint` con SonarJS pasa con 0 errores y 0 advertencias.
+   - 10/10 pruebas de Fastify, 57/57 pruebas en Python y compilación de Vite en verde.

@@ -47,8 +47,9 @@ Tras una prospección integral sobre el hardware físico y el posterior desarrol
 | **Video Principal (2K)** | RTSP (`/live/ch0`) | **100% Funcional** | **OPERATIVO** | 2304x1296 @ 15fps, H.264 High Profile, ~677 kbps. Transmitido vía Fastify MJPEG multiplexado. |
 | **Video Secundario (360p)** | RTSP (`/live/ch00_1`) | **100% Funcional** | **OPERATIVO** | 640x360 @ 15fps, H.264, ~174 kbps. Ahorro de 68% de ancho de banda. Conmutable con 1 clic. |
 | **Audio Ambiental (Mic)** | RTSP trackID=2 | **100% Funcional** | **OPERATIVO** | G.711 PCM A-law a 8000 Hz transcodificado a MP3 en vivo por Fastify y reproducido en HTML5 `<audio>`. |
-| **Instantáneas (Snapshots)** | RTSP / FFmpeg | **100% Funcional** | **OPERATIVO** | GoAhead `net_jpeg.cgi` falla (HTTP 500); resuelto extrayendo frames en memoria vía FFmpeg en `/api/snapshot`. |
-| **Control PTZ Suave** | ONVIF `/onvif/Ptz` | **100% Funcional** | **OPERATIVO** | Micro-pasos calibrados (Gentle 0.15x, Normal 0.35x, Fast 0.75x) con auto-stop y `Connection: close` en HTTP nativo. |
+| **Instantáneas (Snapshots)** | En memoria (`getLastFrame`) | **100% Funcional** | **OPERATIVO** | Servido instantáneamente (0 ms) en memoria desde el buffer activo de video, eliminando sesiones RTSP redundantes. |
+| **Zoom Digital (GPU)** | CSS Transform (`useDigitalZoom`) | **100% Funcional** | **OPERATIVO** | Zoom interactivo 1x/2x/4x por GPU con arrastre multitáctil/ratón y límites automáticos de encuadre. Cero impacto en hardware. |
+| **Control PTZ Suave** | ONVIF `/onvif/Ptz` | **100% Funcional** | **OPERATIVO** | Micro-pasos calibrados (Gentle 0.15x, Normal 0.35x, Fast 0.75x) con auto-stop, `isMoveInFlight` y `Connection: close`. |
 | **Detección Liveness** | ICMP + Frames | **100% Funcional** | **OPERATIVO** | Detección pasiva sin consumo de red (frames activos) con fallback a ICMP kernel-level para proteger el puerto 8899. |
 | **Detección de Movimiento** | ONVIF `/onvif/Events` | **100% Funcional** | **Pendiente** | Soporta `PullPointSubscription` con `MotionAlarm` y `CellMotionDetector`. Listo para puente SSE. |
 | **Reinicio Remoto** | HTTP `/goform/reboot` | **100% Funcional** | **Pendiente** | Ejecuta reinicio físico en 25-30s. Validado en GoAhead con hash MD5 de credencial. |
@@ -192,8 +193,13 @@ A continuación se evalúa el estado real y viabilidad técnica de las funcional
 
 Con la interfaz web en React y acceso desde computadoras, tablets y teléfonos móviles en la red local, se incorporan al catálogo las siguientes capacidades:
 
-### Feature 9: Zoom Digital Suave en Pantalla (GPU Canvas/CSS)
-* **Descripción:** Dado que el sensor emite en resolución nativa de **2304x1296 (2K)** pero la pantalla lo escala, se permite realizar **Zoom Digital 2x / 4x** con doble clic, rueda del ratón o gesto de pellizco en móviles.
+### Feature 9: Zoom Digital Suave en Pantalla (GPU Canvas/CSS) [IMPLEMENTADA]
+* **Estado:** **100% IMPLEMENTADA Y OPERATIVA**.
+* **Implementación:** Hook vanilla [`useDigitalZoom`](../apps/dashboard/src/hooks/useDigitalZoom.ts) en React 19 con niveles 1x, 2x y 4x.
+* **Características:**
+  - Aceleración por hardware mediante GPU (`translate3d` y `will-change: transform`).
+  - Detección de arrastre con `PointerEvents` (`setPointerCapture`) restringido matemáticamente dentro de los límites del contenedor 16:9 (evita revelar bordes negros).
+  - Doble clic para alternar zoom cíclico (1x -> 2x -> 4x -> 1x) y botón de restablecimiento rápido.
 * **Beneficio:** Inspección de detalles de la imagen sin mover físicamente el motor ni desgastar los engranajes mecánicos. Cero impacto en la CPU de la cámara.
 
 ### Feature 10: Grabación Directa en el Cliente (HTML5 MediaRecorder API)
@@ -225,13 +231,18 @@ Con la interfaz web en React y acceso desde computadoras, tablets y teléfonos m
 ├── Transmisión de Video 2K/360p en vivo con FFmpeg multiplexado
 ├── Audio ambiental en vivo (G.711A -> MP3)
 ├── Control PTZ suave con calibración y teclado (WASD, flechas, 1/2/3)
-├── Descarga instantánea de fotos 2K (/api/snapshot)
+├── Descarga instantánea de fotos 2K (/api/snapshot en memoria 0ms)
 ├── Detección de Liveness pasiva (sin saturar puerto 8899)
-└── Higiene de sockets y linteo estricto (ESLint + SonarJS)
+├── Higiene de sockets y linteo estricto (ESLint + SonarJS)
+├── F9: Zoom Digital 1x/2x/4x por GPU con arrastre multitáctil
+├── Iconografía moderna unificada con lucide-react (cero CSS externo)
+├── Validación estricta de esquemas con @sinclair/typebox
+├── Protección de ciclo de vida contra procesos zombies con tree-kill
+├── Mitigación de inyecciones SOAP (escapeXml) y CORS restringido
+└── Acceso remoto seguro mediante Cloudflare Tunnel (cloudflared)
 
 [SPRINT 1 - UX Web Inmediata y Utilidades de Rescate]
 ├── F8: Botón de Reinicio Remoto (/api/camera/reboot) con modal de confirmación
-├── F9: Zoom Digital 2x/4x con arrastre en el visor
 └── F14: Modo Privacidad / Standby
 
 [SPRINT 2 - Alertas Inteligentes]

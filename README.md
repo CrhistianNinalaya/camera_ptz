@@ -103,23 +103,41 @@ http://localhost:3000   (o http://<IP_DE_TU_PC>:3000 desde un móvil o tablet)
 
 ### Características de la Interfaz Web:
 * **Streaming de Video de Baja Latencia:** Transmisión continua mediante HTTP multipart MJPEG multiplexado con reconexión automática.
+* **Zoom Digital Interactivo por GPU (1x / 2x / 4x):**
+  - Selector de magnificación en el visor (`1x`, `2x`, `4x`) y botón de restablecimiento rápido.
+  - Arrastre fluido (*pan dragging*) con `PointerEvents` limitado matemáticamente al encuadre 16:9.
+  - Acelerado por hardware con CSS `translate3d` y `will-change: transform` (cero impacto en la CPU de la cámara).
 * **Conmutación en Caliente de Canales:**
-  * **2K HD (2304x1296):** Máxima nitidez para vigilancia detallada (~741 kbps).
-  * **360p Fluido (640x360):** Ahorro del 68% de ancho de banda (~238 kbps), ideal para redes débiles.
-* **Audio Ambiental en Vivo:** Reproducción con HTML5 `<audio>` sincronizada con el micrófono ambiental de la cámara (G.711A transcodificado a MP3).
+  - **2K HD (2304x1296):** Máxima nitidez para vigilancia detallada (~741 kbps).
+  - **360p Fluido (640x360):** Ahorro del 68% de ancho de banda (~238 kbps), ideal para redes débiles o acceso móvil.
+* **Audio Ambiental en Vivo:** Reproducción con HTML5 `<audio>` sincronizada con el micrófono ambiental de la cámara (G.711A transcodificado a MP3 en tiempo real).
 * **Control PTZ Suave:**
-  * **D-Pad Visual:** Cruceta táctil con `PointerEvents` (`setPointerCapture`) para control gradual sin pérdidas de foco.
-  * **Botón STOP de Emergencia:** Detiene cualquier movimiento en curso.
-  * **Selector de Velocidad:** Modos `Suave` (0.15x), `Normal` (0.35x) y `Rápido` (0.75x).
+  - **D-Pad Visual:** Cruceta táctil con `PointerEvents` (`setPointerCapture`) para control gradual sin pérdidas de foco.
+  - **Botón STOP de Emergencia:** Detiene cualquier movimiento en curso de forma idempotente con protección ante peticiones en vuelo (`isMoveInFlight`).
+  - **Selector de Velocidad:** Modos `Suave` (0.15x), `Normal` (0.35x) y `Rápido` (0.75x).
 * **Atajos de Teclado:**
-  * `W` o `↑`: Mover Arriba
-  * `S` o `↓`: Mover Abajo
-  * `A` o `←`: Mover Izquierda
-  * `D` o `→`: Mover Derecha
-  * `1`, `2`, `3`: Cambiar velocidad (Gentle / Normal / Fast)
-  * `Espacio`: Parada inmediata (STOP)
-* **Descarga Instantánea de Fotos 2K:** Botón `[📸 Foto 2K]` que extrae un fotograma JPEG nativo de alta resolución sin degradación.
+  - `W` o `↑`: Mover Arriba
+  - `S` o `↓`: Mover Abajo
+  - `A` o `←`: Mover Izquierda
+  - `D` o `→`: Mover Derecha
+  - `1`, `2`, `3`: Cambiar velocidad (Gentle / Normal / Fast)
+  - `Espacio`: Parada inmediata (STOP)
+* **Descarga Instantánea de Fotos 2K (0 ms):** Endpoint `/api/snapshot` que sirve el último fotograma directamente desde el buffer de memoria del broadcaster sin abrir sesiones RTSP concurrentes.
 * **Detección de Conexión Pasiva:** Monitorea la disponibilidad de la cámara sin saturar los puertos de usuario ni provocar reinicios de watchdog.
+* **Iconografía CCTV Profesional:** Vectorial, limpia y tree-shakeable con `lucide-react` respetando el invariante de cero dependencias de CSS externo.
+
+---
+
+## 🌐 Acceso Remoto Seguro (Cloudflare Tunnel)
+
+Puedes acceder al dashboard de control desde fuera de tu hogar o desde tu teléfono móvil sin necesidad de abrir puertos en tu router ni exponer tu IP pública:
+
+```bash
+# Iniciar el túnel rápido seguro hacia el Frontend
+cloudflared tunnel --url http://localhost:3000
+```
+
+Cloudflare generará un enlace HTTPS seguro temporal (ej. `https://xxxx.trycloudflare.com`) conectado mediante un túnel saliente QUIC/HTTP3 con protección anti-DDoS. El backend y Vite ya cuentan con soporte preconfigurado para orígenes de túnel.
 
 ---
 

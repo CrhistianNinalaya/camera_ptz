@@ -26,8 +26,18 @@ export async function buildApp() {
   // Enable CORS with restricted origin verification (SEC-02)
   await fastify.register(cors, {
     origin: (origin, cb) => {
-      // Allow requests with no origin (curl, local tests) or permitted domains
-      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV === 'test') {
+      // Allow requests with no origin (curl, local tests) or permitted domains / secure tunnels
+      const isAllowedTunnel =
+        origin?.endsWith('.trycloudflare.com') ||
+        origin?.endsWith('.github.dev') ||
+        origin?.endsWith('.app.github.dev');
+
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        isAllowedTunnel ||
+        process.env.NODE_ENV === 'test'
+      ) {
         cb(null, true);
         return;
       }

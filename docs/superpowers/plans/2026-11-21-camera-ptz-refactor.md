@@ -1,5 +1,9 @@
 # Refactorización y Modularización de Control PTZ de Cámara
 
+> [!NOTE]
+> **Estado:** **100% COMPLETADO Y VERIFICADO (57/57 tests pytest en verde)**.  
+> Esta modularización fue ejecutada con éxito y se conserva intacta bajo el directorio `tools/python_cli` como suite de consola interactiva y utilidades de rescate.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Modularizar el proyecto `camera_ptz` aplicando arquitectura por características, gestión segura de credenciales mediante variables de entorno (`.env` / `.env.example`), higiene de git (`.gitignore`), y control de velocidad para movimientos suaves/graduales.

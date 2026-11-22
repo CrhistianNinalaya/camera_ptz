@@ -1,5 +1,9 @@
 # Plan de Implementación: Panel de Control Web y Streaming RTSP en Navegador
 
+> [!NOTE]
+> **Estado:** **HISTÓRICO / SUPERADO (2026-11-21)**.  
+> Esta propuesta inicial basada en FastAPI/Python fue superada por la arquitectura definitiva en **Nx Monorepo (Node.js/Fastify + React 19 SPA)**. Toda la funcionalidad descrita (streaming 2K/360p, control PTZ suave, snapshots y audio) se encuentra implementada y operativa en el monorepo. Ver [docs/FINDINGS.md](FINDINGS.md) y [README.md](../README.md).
+
 **Proyecto:** `camera_ptz`  
 **Objetivo:** Permitir al usuario visualizar el video en vivo con audio, conmutar entre flujos (Main Stream 2K vs Sub Stream 360p) y controlar el movimiento PTZ de la cámara directamente desde cualquier navegador web (Chrome, Firefox, Safari, Edge, móvil).  
 **Fecha:** 2026-11-21  
