@@ -194,17 +194,16 @@ export function VideoViewport({
           draggable={false}
           {...handlers}
         />
-        {isEnhancedActive && (
-          <canvas
-            ref={canvasRef}
-            className={styles.enhancedCanvas}
-            width={1920}
-            height={1080}
-            aria-label="Transmisión ampliada con enfoque adaptativo CAS"
-            draggable={false}
-            {...handlers}
-          />
-        )}
+        <canvas
+          ref={canvasRef}
+          className={styles.enhancedCanvas}
+          style={{ display: isEnhancedActive ? 'block' : 'none' }}
+          width={1920}
+          height={1080}
+          aria-label="Transmisión ampliada con enfoque adaptativo CAS"
+          draggable={false}
+          {...handlers}
+        />
       </>
     );
   };

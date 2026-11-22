@@ -7,6 +7,7 @@ export function buildSnapshotFfmpegArgs(rtspUrl: string, enhanced = true): strin
   const args = [
     '-y',
     '-loglevel', 'error',
+    '-stimeout', '5000000', // 5 seconds network socket timeout (in microseconds)
     '-rtsp_transport', 'tcp',
     '-i', rtspUrl,
     '-frames:v', '1',
@@ -37,15 +38,20 @@ export async function captureSnapshot(
 
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    const ffmpeg = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    const stderrChunks: Buffer[] = [];
+    const ffmpeg = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
     const timeout = setTimeout(() => {
       ffmpeg.kill('SIGKILL');
-      reject(new Error('Snapshot capture timed out after 6 seconds'));
-    }, 6000);
+      reject(new Error('Snapshot capture timed out after 8 seconds'));
+    }, 8000);
 
     ffmpeg.stdout?.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
+    });
+
+    ffmpeg.stderr?.on('data', (chunk: Buffer) => {
+      stderrChunks.push(chunk);
     });
 
     ffmpeg.on('close', (code) => {
@@ -53,7 +59,9 @@ export async function captureSnapshot(
       if (code === 0 && chunks.length > 0) {
         resolve(Buffer.concat(chunks));
       } else {
-        reject(new Error(`FFmpeg snapshot exited with code ${code}`));
+        const errorMsg = Buffer.concat(stderrChunks).toString('utf-8').trim();
+        const suffix = errorMsg ? `: ${errorMsg}` : '';
+        reject(new Error(`FFmpeg snapshot exited with code ${code}${suffix}`));
       }
     });
 

@@ -8,6 +8,8 @@ describe('Snapshot Service FFmpeg arguments', () => {
     const args = buildSnapshotFfmpegArgs(dummyRtsp, true);
 
     expect(args).toContain('-y');
+    expect(args).toContain('-stimeout');
+    expect(args[args.indexOf('-stimeout') + 1]).toBe('5000000');
     expect(args).toContain('-rtsp_transport');
     expect(args).toContain('tcp');
     expect(args).toContain('-frames:v');

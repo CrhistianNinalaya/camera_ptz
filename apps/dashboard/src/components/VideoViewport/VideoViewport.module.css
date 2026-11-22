@@ -421,6 +421,7 @@
   display: block;
   z-index: 2;
   cursor: grab;
+  filter: contrast(1.06) saturate(1.05) brightness(1.01);
 }
 
 .casBadge {

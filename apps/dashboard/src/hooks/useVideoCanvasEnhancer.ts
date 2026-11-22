@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState, useCallback } from 'react';
 import { createCasRenderer, CasRenderer } from '../utils/casShader';
 
 export function shouldActivateEnhancer(
@@ -32,6 +32,22 @@ export function useVideoCanvasEnhancer({
 
   const isActive = shouldActivateEnhancer(zoom, isEnabled, isContextLost);
 
+  const cancelPendingCallbacks = useCallback(() => {
+    if (frameCallbackIdRef.current !== null && videoRef.current) {
+      const video = videoRef.current as HTMLVideoElement & {
+        cancelVideoFrameCallback?: (id: number) => void;
+      };
+      if (typeof video.cancelVideoFrameCallback === 'function') {
+        video.cancelVideoFrameCallback(frameCallbackIdRef.current);
+      }
+      frameCallbackIdRef.current = null;
+    }
+    if (animFrameIdRef.current !== null) {
+      cancelAnimationFrame(animFrameIdRef.current);
+      animFrameIdRef.current = null;
+    }
+  }, [videoRef]);
+
   // Initialize WebGL CAS Renderer
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -58,10 +74,20 @@ export function useVideoCanvasEnhancer({
       e.preventDefault();
       console.warn('[useVideoCanvasEnhancer] WebGL context lost');
       setIsContextLost(true);
+      if (rendererRef.current) {
+        rendererRef.current.destroy();
+        rendererRef.current = null;
+      }
     };
 
     const handleContextRestored = () => {
       console.info('[useVideoCanvasEnhancer] WebGL context restored');
+      const restoredGl =
+        canvas.getContext('webgl2', { alpha: false, desynchronized: true }) ||
+        canvas.getContext('webgl', { alpha: false, desynchronized: true });
+      if (restoredGl) {
+        rendererRef.current = createCasRenderer(restoredGl);
+      }
       setIsContextLost(false);
     };
 
@@ -71,32 +97,37 @@ export function useVideoCanvasEnhancer({
     return () => {
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-      renderer.destroy();
-      rendererRef.current = null;
+      if (rendererRef.current) {
+        rendererRef.current.destroy();
+        rendererRef.current = null;
+      }
     };
   }, []);
 
   // Frame processing loop when isActive is true
   useEffect(() => {
     if (!isActive) {
-      // Clean up any pending loops when zoom returns to 1x
-      if (frameCallbackIdRef.current !== null && videoRef.current) {
-        const video = videoRef.current as HTMLVideoElement & {
-          cancelVideoFrameCallback?: (id: number) => void;
-        };
-        if (typeof video.cancelVideoFrameCallback === 'function') {
-          video.cancelVideoFrameCallback(frameCallbackIdRef.current);
-        }
-        frameCallbackIdRef.current = null;
-      }
-      if (animFrameIdRef.current !== null) {
-        cancelAnimationFrame(animFrameIdRef.current);
-        animFrameIdRef.current = null;
-      }
+      cancelPendingCallbacks();
       return;
     }
 
     let isRunning = true;
+
+    const scheduleNext = () => {
+      if (!isRunning || document.hidden) return;
+
+      cancelPendingCallbacks();
+
+      const video = videoRef.current as HTMLVideoElement & {
+        requestVideoFrameCallback?: (callback: () => void) => number;
+      };
+
+      if (typeof video?.requestVideoFrameCallback === 'function') {
+        frameCallbackIdRef.current = video.requestVideoFrameCallback(renderFrame);
+      } else {
+        animFrameIdRef.current = requestAnimationFrame(renderFrame);
+      }
+    };
 
     const renderFrame = () => {
       if (!isRunning || document.hidden) return;
@@ -116,23 +147,11 @@ export function useVideoCanvasEnhancer({
       scheduleNext();
     };
 
-    const scheduleNext = () => {
-      if (!isRunning || document.hidden) return;
-
-      const video = videoRef.current as HTMLVideoElement & {
-        requestVideoFrameCallback?: (callback: () => void) => number;
-      };
-
-      if (typeof video?.requestVideoFrameCallback === 'function') {
-        frameCallbackIdRef.current = video.requestVideoFrameCallback(renderFrame);
-      } else {
-        animFrameIdRef.current = requestAnimationFrame(renderFrame);
-      }
-    };
-
     // Pause / resume on tab visibility changes to prevent battery / GPU drain
     const handleVisibilityChange = () => {
-      if (!document.hidden && isRunning) {
+      if (document.hidden) {
+        cancelPendingCallbacks();
+      } else if (isRunning) {
         scheduleNext();
       }
     };
@@ -144,21 +163,9 @@ export function useVideoCanvasEnhancer({
     return () => {
       isRunning = false;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      if (frameCallbackIdRef.current !== null && videoRef.current) {
-        const video = videoRef.current as HTMLVideoElement & {
-          cancelVideoFrameCallback?: (id: number) => void;
-        };
-        if (typeof video.cancelVideoFrameCallback === 'function') {
-          video.cancelVideoFrameCallback(frameCallbackIdRef.current);
-        }
-        frameCallbackIdRef.current = null;
-      }
-      if (animFrameIdRef.current !== null) {
-        cancelAnimationFrame(animFrameIdRef.current);
-        animFrameIdRef.current = null;
-      }
+      cancelPendingCallbacks();
     };
-  }, [isActive, zoom, pan, sharpness, videoRef]);
+  }, [isActive, zoom, pan, sharpness, videoRef, cancelPendingCallbacks]);
 
   return {
     canvasRef,

@@ -45,8 +45,8 @@ void main() {
   // Smooth reciprocal scale to avoid divide-by-zero
   vec3 safeMax = max(maxRGB, vec3(0.0001));
 
-  // AMD CAS contrast-adaptive weighting
-  vec3 ampRGB = clamp(min(minRGB, 2.0 - maxRGB) / safeMax, 0.0, 1.0);
+  // AMD CAS contrast-adaptive weighting with correct highlight and shadow headroom
+  vec3 ampRGB = clamp(min(minRGB, 1.0 - maxRGB) / safeMax, 0.0, 1.0);
   vec3 wRGB = -sqrt(ampRGB) * (u_sharpness * 0.2);
 
   // Filter output
@@ -58,6 +58,7 @@ void main() {
 
 /**
  * Calculates texture coordinates corresponding to the zoomed & panned sub-region.
+ * Maintains 1:1 mathematical parity with CSS transform: scale(z) translate(pan.x%, pan.y%).
  */
 export function computeZoomTextureCoords(
   zoom: number,
@@ -68,21 +69,24 @@ export function computeZoomTextureCoords(
   const spanY = 1 / z;
 
   // Pan offset in normalized texture space.
-  // Panning right (pan.x > 0) translates view leftward on texture.
-  const centerX = 0.5 - (pan.x / 100) / z;
-  const centerY = 0.5 - (pan.y / 100) / z;
+  const centerX = 0.5 - pan.x / 100;
+  const centerY = 0.5 - pan.y / 100;
 
   const minX = centerX - spanX / 2;
   const maxX = centerX + spanX / 2;
   const minY = centerY - spanY / 2;
   const maxY = centerY + spanY / 2;
 
-  // WebGL quad mapping: top-left to bottom-right
+  // Upright video texture mapping onto WebGL clip space:
+  // Vertex 0: (-1,  1) -> Top-Left     -> (minX, minY)
+  // Vertex 1: ( 1,  1) -> Top-Right    -> (maxX, minY)
+  // Vertex 2: (-1, -1) -> Bottom-Left  -> (minX, maxY)
+  // Vertex 3: ( 1, -1) -> Bottom-Right -> (maxX, maxY)
   return new Float32Array([
-    minX, maxY,
-    maxX, maxY,
     minX, minY,
     maxX, minY,
+    minX, maxY,
+    maxX, maxY,
   ]);
 }
 
@@ -162,6 +166,10 @@ export function createCasRenderer(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
+  let isTextureAllocated = false;
+  let lastWidth = 0;
+  let lastHeight = 0;
+
   return {
     render(video: HTMLVideoElement, zoom: number, pan: { x: number; y: number }, sharpness = 0.6) {
       if (!video.videoWidth || !video.videoHeight || video.readyState < 2) {
@@ -171,10 +179,19 @@ export function createCasRenderer(
       gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
       gl.useProgram(program);
 
-      // Upload current video frame to GPU texture
+      // Upload or update video frame texture
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+
+      if (!isTextureAllocated || lastWidth !== video.videoWidth || lastHeight !== video.videoHeight) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+        isTextureAllocated = true;
+        lastWidth = video.videoWidth;
+        lastHeight = video.videoHeight;
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, video);
+      }
+
       gl.uniform1i(imgUniform, 0);
 
       // Update resolution and sharpness uniforms
