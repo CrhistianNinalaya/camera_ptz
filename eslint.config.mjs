@@ -4,6 +4,66 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import { defineConfig } from 'eslint/config';
 
+// SonarQube rule S1077 (extended jsx-a11y/alt-text for <svg>)
+sonarjs.rules['alt-text'] = {
+  meta: {
+    type: 'suggestion',
+    docs: {
+      description: 'Image, area, button with image, object and svg elements should have an alternative text',
+      url: 'https://sonarsource.github.io/rspec/#/rspec/S1077/javascript',
+    },
+    messages: {
+      svgAltText: 'This <svg> lacks an accessible name; add a "title" child, "aria-label", or "aria-labelledby", or mark it as decorative (e.g. aria-hidden or role="presentation").',
+    },
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== 'JSXIdentifier' || node.name.name !== 'svg') {
+          return;
+        }
+        const attributes = node.attributes || [];
+        if (attributes.some(attr => attr.type === 'JSXSpreadAttribute')) {
+          return;
+        }
+
+        const ariaHidden = attributes.find(attr => attr.type === 'JSXAttribute' && attr.name.name === 'aria-hidden');
+        if (ariaHidden && ariaHidden.value && (ariaHidden.value.value === 'true' || ariaHidden.value.expression?.value === true)) {
+          return;
+        }
+
+        const role = attributes.find(attr => attr.type === 'JSXAttribute' && attr.name.name === 'role');
+        if (role && role.value && ['presentation', 'none'].includes(role.value.value)) {
+          return;
+        }
+
+        const ariaLabel = attributes.find(attr => attr.type === 'JSXAttribute' && attr.name.name === 'aria-label');
+        if (ariaLabel && ariaLabel.value) {
+          return;
+        }
+
+        const ariaLabelledby = attributes.find(attr => attr.type === 'JSXAttribute' && attr.name.name === 'aria-labelledby');
+        if (ariaLabelledby && ariaLabelledby.value) {
+          return;
+        }
+
+        const parent = node.parent;
+        if (parent && parent.children) {
+          const hasTitle = parent.children.some(
+            child => child.type === 'JSXElement' && child.openingElement?.name?.name === 'title'
+          );
+          if (hasTitle) return;
+        }
+
+        context.report({
+          node: node.name,
+          messageId: 'svgAltText',
+        });
+      },
+    };
+  },
+};
+
 export default defineConfig([
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -34,12 +94,21 @@ export default defineConfig([
         },
       ],
       'sonarjs/cognitive-complexity': ['warn', 15],
-      // Allow execution of system tools (ffmpeg) from PATH
-      'sonarjs/no-os-command-from-path': 'off',
-      // Allow ONVIF WSDL XML namespace URIs (http://www.onvif.org/...) and local camera HTTP
-      'sonarjs/no-clear-text-protocols': 'off',
-      // In IoT device controllers, default LAN IPs (192.168.x.x) are expected fallbacks
-      'sonarjs/no-hardcoded-ip': 'off',
+      // SonarQube S4036
+      'sonarjs/no-os-command-from-path': 'warn',
+      // SonarQube S5332
+      'sonarjs/no-clear-text-protocols': 'warn',
+      // SonarQube S1313
+      'sonarjs/no-hardcoded-ip': 'warn',
+      // SonarQube S1077
+      'sonarjs/alt-text': 'warn',
+      // SonarQube S6544 (mapped from @typescript-eslint/no-base-to-string)
+      '@typescript-eslint/no-base-to-string': 'warn',
+      // SonarQube S4123
+      '@typescript-eslint/await-thenable': 'warn',
+      // SonarQube async promise handling
+      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-misused-promises': 'warn',
     },
   },
   {
