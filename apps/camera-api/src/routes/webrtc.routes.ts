@@ -35,6 +35,30 @@ function resolveUpstreamSessionUrl(
   return `${gatewayUrl}/api/whep?src=camera_${channel}&id=${id}`;
 }
 
+export function getActiveSessionCount(): number {
+  return activeSessions.size;
+}
+
+export function pruneExpiredWebRTCSessions(maxAgeMs = 2 * 60 * 60 * 1000): number {
+  const now = Date.now();
+  let prunedCount = 0;
+  for (const [sessionId, session] of activeSessions.entries()) {
+    if (now - session.createdAt > maxAgeMs) {
+      activeSessions.delete(sessionId);
+      prunedCount++;
+    }
+  }
+  return prunedCount;
+}
+
+export function registerSessionForTest(sessionId: string, createdAt: number): void {
+  activeSessions.set(sessionId, {
+    sessionId,
+    channel: 'main',
+    createdAt,
+  });
+}
+
 export async function terminateAllWebRTCSessions(): Promise<void> {
   const sessions = Array.from(activeSessions.values());
   activeSessions.clear();
@@ -52,6 +76,15 @@ export async function terminateAllWebRTCSessions(): Promise<void> {
 }
 
 export const webrtcRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
+  const reaperInterval = setInterval(() => {
+    pruneExpiredWebRTCSessions();
+  }, 15 * 60 * 1000);
+
+  fastify.addHook('onClose', (_instance, done) => {
+    clearInterval(reaperInterval);
+    done();
+  });
+
   // Initiate WebRTC Stream (WHEP POST)
   fastify.post<{ Querystring: WHEPQuery; Body: string }>(
     '/api/webrtc/whep',

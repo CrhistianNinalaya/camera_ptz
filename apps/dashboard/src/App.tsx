@@ -15,6 +15,7 @@ export function App() {
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const [isStandby, setIsStandby] = useState<boolean>(false);
   const [isTogglingStandby, setIsTogglingStandby] = useState<boolean>(false);
+  const [isFallback, setIsFallback] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(true);
   const [volume, setVolume] = useState<number>(0.8);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -165,6 +166,7 @@ export function App() {
             isStandby={isStandby}
             onToggleStandby={handleToggleStandby}
             isTogglingStandby={isTogglingStandby}
+            onFallbackChange={setIsFallback}
           />
           <MediaToolbar
             currentChannel={channel}
@@ -173,6 +175,7 @@ export function App() {
             isStandby={isStandby}
             onToggleStandby={handleToggleStandby}
             isTogglingStandby={isTogglingStandby}
+            isFallback={isFallback}
             isMuted={isMuted}
             onToggleMute={handleToggleMute}
             volume={volume}

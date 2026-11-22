@@ -27,6 +27,7 @@ interface VideoViewportProps {
   isTogglingStandby?: boolean;
   videoRef?: React.RefObject<HTMLVideoElement | null>;
   isMuted?: boolean;
+  onFallbackChange?: (isFallback: boolean) => void;
 }
 
 export function VideoViewport({
@@ -38,6 +39,7 @@ export function VideoViewport({
   isTogglingStandby = false,
   videoRef: externalVideoRef,
   isMuted = true,
+  onFallbackChange,
 }: VideoViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const internalVideoRef = useRef<HTMLVideoElement>(null);
@@ -66,6 +68,10 @@ export function VideoViewport({
     videoRef: effectiveVideoRef,
     isStandby,
   });
+
+  useEffect(() => {
+    onFallbackChange?.(isFallback);
+  }, [isFallback, onFallbackChange]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {

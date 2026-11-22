@@ -41,6 +41,20 @@ export function useWebRTCStream({
     setRetryTrigger((prev) => prev + 1);
   }, []);
 
+  // Browser tab closure or navigation: cleanly DELETE session with keepalive (Important Finding 1)
+  useEffect(() => {
+    const handlePageHide = () => {
+      const currentUrl = sessionUrlRef.current;
+      if (currentUrl) {
+        fetch(currentUrl, { method: 'DELETE', keepalive: true }).catch(() => {});
+      }
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, []);
+
   useEffect(() => {
     if (isStandby) {
       // Release any active WebRTC session on standby
@@ -70,11 +84,23 @@ export function useWebRTCStream({
     setError(null);
 
     // 4.5s fallback guard: switch to MJPEG if WebRTC media stream is blocked
+    // and cleanly release pending peer connection and session (Important Finding 2)
     const fallbackTimer = setTimeout(() => {
       if (isMounted && !trackReceived) {
         console.warn(`[useWebRTCStream] WebRTC media track timeout (${fallbackTimeoutMs}ms). Falling back to MJPEG.`);
         setIsFallback(true);
         setConnectionState('fallback');
+        if (sessionUrlRef.current) {
+          fetch(sessionUrlRef.current, { method: 'DELETE' }).catch(() => {});
+          sessionUrlRef.current = null;
+        }
+        if (pcRef.current) {
+          pcRef.current.close();
+          pcRef.current = null;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = null;
+        }
       }
     }, fallbackTimeoutMs);
 
@@ -102,15 +128,15 @@ export function useWebRTCStream({
           setConnectionState('connected');
         };
 
+        // Mid-stream connection failure recovery (Important Finding 3)
         pc.onconnectionstatechange = () => {
           if (!isMounted) return;
           if (pc.connectionState === 'connected') {
             setConnectionState('connected');
           } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-            if (!trackReceived) {
-              setIsFallback(true);
-              setConnectionState('fallback');
-            }
+            console.warn(`[useWebRTCStream] Connection ${pc.connectionState}. Switching to MJPEG fallback.`);
+            setIsFallback(true);
+            setConnectionState('fallback');
           }
         };
 
@@ -154,9 +180,17 @@ export function useWebRTCStream({
         }
 
         const answerSdp = await res.text();
-        sessionUrlRef.current = res.headers.get('location');
+        const locationUrl = res.headers.get('location');
 
-        if (!isMounted) return;
+        // Prevent race condition if unmounted while fetch in-flight (Minor Finding 1)
+        if (!isMounted) {
+          if (locationUrl) {
+            fetch(locationUrl, { method: 'DELETE' }).catch(() => {});
+          }
+          return;
+        }
+
+        sessionUrlRef.current = locationUrl;
 
         await pc.setRemoteDescription({
           type: 'answer',

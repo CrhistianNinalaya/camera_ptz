@@ -22,6 +22,7 @@ interface MediaToolbarProps {
   isStandby: boolean;
   onToggleStandby: () => void;
   isTogglingStandby?: boolean;
+  isFallback?: boolean;
   isMuted?: boolean;
   onToggleMute?: () => void;
   volume?: number;
@@ -35,6 +36,7 @@ export function MediaToolbar({
   isStandby,
   onToggleStandby,
   isTogglingStandby = false,
+  isFallback = false,
   isMuted: controlledMuted,
   onToggleMute,
   volume: controlledVolume,
@@ -53,11 +55,14 @@ export function MediaToolbar({
     if (isStandby) {
       return 'Micrófono inactivo en modo privacidad';
     }
+    if (isFallback) {
+      return 'Audio no disponible en modo fallback MJPEG';
+    }
     return isMuted ? 'Escuchar audio en vivo' : 'Silenciar micrófono';
   };
 
   const handleToggleAudio = () => {
-    if (isStandby) return;
+    if (isStandby || isFallback) return;
     if (onToggleMute) {
       onToggleMute();
     } else {
@@ -139,7 +144,7 @@ export function MediaToolbar({
         <button
           className={`${styles.actionBtn} ${!isMuted ? styles.activeActionBtn : ''}`}
           onClick={handleToggleAudio}
-          disabled={isStandby}
+          disabled={isStandby || isFallback}
           title={getAudioTitle()}
         >
           {!isMuted ? (
@@ -152,7 +157,7 @@ export function MediaToolbar({
             </>
           )}
         </button>
-        {!isMuted && (
+        {!isMuted && !isFallback && (
           <input
             type="range"
             min="0"
@@ -161,6 +166,7 @@ export function MediaToolbar({
             value={audioVolume}
             onChange={handleVolumeChange}
             className={styles.volumeSlider}
+            aria-label="Volumen del audio en vivo"
             title={`Volumen: ${Math.round(audioVolume * 100)}%`}
           />
         )}

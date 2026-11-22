@@ -2,6 +2,11 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/main';
 import { mjpegBroadcaster } from '../src/stream/mjpeg-broadcaster';
+import {
+  pruneExpiredWebRTCSessions,
+  registerSessionForTest,
+  getActiveSessionCount,
+} from '../src/routes/webrtc.routes';
 
 describe('WHEP WebRTC Signaling Endpoints', () => {
   let app: FastifyInstance;
@@ -119,5 +124,17 @@ describe('WHEP WebRTC Signaling Endpoints', () => {
     expect([200, 204]).toContain(res.statusCode);
 
     globalThis.fetch = originalFetch;
+  });
+
+  it('pruneExpiredWebRTCSessions should purge sessions older than threshold', () => {
+    const now = Date.now();
+    registerSessionForTest('old-session', now - 3 * 60 * 60 * 1000); // 3h old
+    registerSessionForTest('fresh-session', now - 5 * 60 * 1000); // 5m old
+
+    const initialCount = getActiveSessionCount();
+    expect(initialCount).toBeGreaterThanOrEqual(2);
+
+    const pruned = pruneExpiredWebRTCSessions(2 * 60 * 60 * 1000); // 2h threshold
+    expect(pruned).toBeGreaterThanOrEqual(1);
   });
 });
