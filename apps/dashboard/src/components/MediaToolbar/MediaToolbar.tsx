@@ -21,6 +21,7 @@ interface MediaToolbarProps {
   onSendAuxiliary: (cmd: string) => Promise<{ confirmed?: boolean; hardwareNote?: string }>;
   isStandby: boolean;
   onToggleStandby: () => void;
+  isTogglingStandby?: boolean;
 }
 
 export function MediaToolbar({
@@ -29,6 +30,7 @@ export function MediaToolbar({
   onSendAuxiliary,
   isStandby,
   onToggleStandby,
+  isTogglingStandby = false,
 }: MediaToolbarProps) {
   const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
   const [audioVolume, setAudioVolume] = useState<number>(0.8);
@@ -212,6 +214,7 @@ export function MediaToolbar({
           type="button"
           className={`${styles.actionBtn} ${isStandby ? styles.standbyActiveBtn : ''}`}
           onClick={onToggleStandby}
+          disabled={isTogglingStandby}
           title={isStandby ? 'Desactivar modo privacidad (Reanudar transmisión)' : 'Activar modo privacidad (Suspender transmisión)'}
         >
           {isStandby ? (

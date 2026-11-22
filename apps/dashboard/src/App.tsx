@@ -14,6 +14,7 @@ export function App() {
   const [channel, setChannel] = useState<StreamChannel>('main');
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const [isStandby, setIsStandby] = useState<boolean>(false);
+  const [isTogglingStandby, setIsTogglingStandby] = useState<boolean>(false);
 
   const {
     activeDirection,
@@ -53,6 +54,8 @@ export function App() {
   }, [info?.camera?.isStandby]);
 
   const handleToggleStandby = useCallback(async () => {
+    if (isTogglingStandby) return;
+    setIsTogglingStandby(true);
     const nextStandby = !isStandby;
     if (nextStandby) {
       stop();
@@ -71,8 +74,10 @@ export function App() {
       refetchInfo();
     } catch (err) {
       console.error('Failed to toggle standby mode:', err);
+    } finally {
+      setIsTogglingStandby(false);
     }
-  }, [isStandby, stop, refetchInfo]);
+  }, [isStandby, isTogglingStandby, stop, refetchInfo]);
 
   // Guard PTZ move commands during standby
   const handleMove = useCallback((dir: Direction) => {
@@ -122,6 +127,7 @@ export function App() {
             speedMode={speedMode}
             isStandby={isStandby}
             onToggleStandby={handleToggleStandby}
+            isTogglingStandby={isTogglingStandby}
           />
           <MediaToolbar
             currentChannel={channel}
@@ -129,6 +135,7 @@ export function App() {
             onSendAuxiliary={sendAuxiliary}
             isStandby={isStandby}
             onToggleStandby={handleToggleStandby}
+            isTogglingStandby={isTogglingStandby}
           />
           {!isOnline && !infoLoading && (
             <div className={styles.offlineAlert}>

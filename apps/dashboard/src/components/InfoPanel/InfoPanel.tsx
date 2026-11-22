@@ -11,17 +11,37 @@ interface InfoPanelProps {
   onRefresh: () => void;
 }
 
-function ErrorPanel({ error, loading, onRefresh }: { error: string; loading: boolean; onRefresh: () => void }) {
+interface ErrorPanelProps {
+  error: string;
+  loading: boolean;
+  onRefresh: () => void;
+  onRebootClick?: () => void;
+}
+
+function ErrorPanel({ error, loading, onRefresh, onRebootClick }: ErrorPanelProps) {
   return (
     <div className={styles.panel}>
       <div className={styles.panelTitle}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Activity size={16} /> Telemetría de Hardware
         </span>
-        <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
-          <RefreshCw size={12} className={loading ? styles.spinIcon : undefined} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
-          {loading ? 'Reintentando...' : 'Reintentar'}
-        </button>
+        <div className={styles.errorActions}>
+          {onRebootClick && (
+            <button
+              type="button"
+              className={styles.errorRebootBtn}
+              onClick={onRebootClick}
+              title="Reiniciar cámara remotamente vía ONVIF"
+            >
+              <Power size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
+              Reiniciar Cámara
+            </button>
+          )}
+          <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
+            <RefreshCw size={12} className={loading ? styles.spinIcon : undefined} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
+            {loading ? 'Reintentando...' : 'Reintentar'}
+          </button>
+        </div>
       </div>
       <div className={styles.errorBanner}>
         <AlertTriangle size={15} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
@@ -71,7 +91,12 @@ export function InfoPanel({ info, loading, error, onRefresh }: InfoPanelProps) {
   if (error) {
     return (
       <>
-        <ErrorPanel error={error} loading={loading} onRefresh={onRefresh} />
+        <ErrorPanel
+          error={error}
+          loading={loading}
+          onRefresh={onRefresh}
+          onRebootClick={() => setIsRebootOpen(true)}
+        />
         <RebootModal
           isOpen={isRebootOpen}
           onClose={() => setIsRebootOpen(false)}

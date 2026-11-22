@@ -328,6 +328,14 @@
   transform: translateY(0);
 }
 
+.resumeBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
 .zoomBtn:disabled {
   opacity: 0.4;
   cursor: not-allowed;

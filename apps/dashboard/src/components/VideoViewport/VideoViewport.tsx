@@ -19,6 +19,7 @@ interface VideoViewportProps {
   speedMode: string;
   isStandby?: boolean;
   onToggleStandby?: () => void;
+  isTogglingStandby?: boolean;
 }
 
 export function VideoViewport({
@@ -27,6 +28,7 @@ export function VideoViewport({
   speedMode,
   isStandby = false,
   onToggleStandby,
+  isTogglingStandby = false,
 }: VideoViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -107,6 +109,7 @@ export function VideoViewport({
                 type="button"
                 className={styles.resumeBtn}
                 onClick={onToggleStandby}
+                disabled={isTogglingStandby}
               >
                 <Shield size={16} /> Reanudar Vigilancia
               </button>

@@ -18,33 +18,33 @@ import { PTZService } from '../ptz/service';
 
 export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
   return async (fastify: FastifyInstance) => {
-    // Live MJPEG Video Stream
-    fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/stream', (request, reply) => {
-      if (mjpegBroadcaster.isStandby()) {
-        return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
-      }
+  // Live MJPEG Video Stream
+  fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/stream', (request, reply) => {
+    if (mjpegBroadcaster.isStandby()) {
+      return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
+    }
 
-      const channel = request.query.channel;
-      // Only initialize channel if broadcaster has 0 active subscribers to avoid disrupting other clients
-      if (channel && (channel === 'main' || channel === 'sub') && mjpegBroadcaster.getSubscriberCount() === 0) {
-        mjpegBroadcaster.setChannel(channel);
-      }
+    const channel = request.query.channel;
+    // Only initialize channel if broadcaster has 0 active subscribers to avoid disrupting other clients
+    if (channel && (channel === 'main' || channel === 'sub') && mjpegBroadcaster.getSubscriberCount() === 0) {
+      mjpegBroadcaster.setChannel(channel);
+    }
 
-      reply.hijack();
-      const clientId = randomUUID();
-      mjpegBroadcaster.addSubscriber(clientId, reply.raw);
-    });
+    reply.hijack();
+    const clientId = randomUUID();
+    mjpegBroadcaster.addSubscriber(clientId, reply.raw);
+  });
 
-    // Live MP3 Audio Stream
-    fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/audio', (request, reply) => {
-      if (mjpegBroadcaster.isStandby()) {
-        return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
-      }
+  // Live MP3 Audio Stream
+  fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/audio', (request, reply) => {
+    if (mjpegBroadcaster.isStandby()) {
+      return reply.status(503).send({ error: 'Camera is in privacy standby mode' });
+    }
 
-      const channel = request.query.channel || mjpegBroadcaster.getActiveChannel();
-      reply.hijack();
-      streamAudio(reply.raw, channel);
-    });
+    const channel = request.query.channel || mjpegBroadcaster.getActiveChannel();
+    reply.hijack();
+    streamAudio(reply.raw, channel);
+  });
 
   // Switch Stream Channel
   fastify.post<{ Body: SwitchChannelPayload }>(

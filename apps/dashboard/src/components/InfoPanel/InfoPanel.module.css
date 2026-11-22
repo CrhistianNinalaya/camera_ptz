@@ -45,6 +45,33 @@
   to { transform: rotate(360deg); }
 }
 
+.errorActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.errorRebootBtn {
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--accent-red);
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: all var(--transition-fast);
+}
+
+.errorRebootBtn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: var(--accent-red);
+  box-shadow: 0 0 8px var(--accent-red-glow);
+}
+
 .infoGrid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
