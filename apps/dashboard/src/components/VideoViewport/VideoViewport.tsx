@@ -4,6 +4,8 @@ import {
   Minimize2,
   RefreshCw,
   RotateCcw,
+  RotateCw,
+  FlipHorizontal,
   ZoomIn,
   Compass,
   EyeOff,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 import { StreamChannel, Direction } from '@camera/shared';
 import { useDigitalZoom } from '../../hooks/useDigitalZoom';
+import { useVideoOrientation } from '../../hooks/useVideoOrientation';
 import { useWebRTCStream } from '../../hooks/useWebRTCStream';
 import { useVideoCanvasEnhancer } from '../../hooks/useVideoCanvasEnhancer';
 import styles from './VideoViewport.module.css';
@@ -53,13 +56,28 @@ export function VideoViewport({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   const {
+    rotation,
+    isMirrored,
+    isModified,
+    rotateClockwise,
+    toggleFlip180,
+    toggleMirror,
+    resetOrientation,
+    getTransformStyle,
+    getCanvasTransformStyle,
+  } = useVideoOrientation();
+
+  const {
     zoom,
     pan,
+    isDragging,
     setZoom,
     resetZoom,
-    transformStyle,
     handlers,
-  } = useDigitalZoom();
+  } = useDigitalZoom({ rotation, isMirrored });
+
+  const transformStyle = getTransformStyle(zoom, pan, isDragging);
+  const canvasTransformStyle = getCanvasTransformStyle();
 
   const {
     connectionState,
@@ -197,7 +215,7 @@ export function VideoViewport({
         <canvas
           ref={canvasRef}
           className={styles.enhancedCanvas}
-          style={{ display: isEnhancedActive ? 'block' : 'none' }}
+          style={{ display: isEnhancedActive ? 'block' : 'none', ...canvasTransformStyle }}
           width={1920}
           height={1080}
           aria-label="Transmisión ampliada con enfoque adaptativo CAS"
@@ -254,6 +272,12 @@ export function VideoViewport({
             </div>
           )}
 
+          {!isStandby && isModified && (
+            <div className={styles.orientationBadge} title="Orientación de visualización personalizada activa">
+              <RotateCw size={11} /> {rotation}°{isMirrored ? ' (Espejo)' : ''}
+            </div>
+          )}
+
           <div className={styles.resolutionBadge}>
             {channel === 'main' ? '2K HD (2304x1296)' : '360p Fluido (640x360)'}
           </div>
@@ -269,6 +293,55 @@ export function VideoViewport({
               <RefreshCw size={12} /> Reintentar WebRTC
             </button>
           )}
+
+          {/* Video Orientation Controls (Option C) */}
+          <div className={styles.orientationControlGroup} title="Giro y orientación de video">
+            <button
+              type="button"
+              className={styles.orientationBtn}
+              onClick={rotateClockwise}
+              title="Rotar 90° en sentido horario"
+              aria-label="Rotar 90° en sentido horario"
+              disabled={isStandby}
+            >
+              <RotateCw size={12} />
+              <span>90°</span>
+            </button>
+            <button
+              type="button"
+              className={`${styles.orientationBtn} ${rotation === 180 ? styles.activeOrientationBtn : ''}`}
+              onClick={toggleFlip180}
+              title="Invertir 180° cabeza abajo o arriba"
+              aria-label="Invertir 180° cabeza abajo o arriba"
+              aria-pressed={rotation === 180}
+              disabled={isStandby}
+            >
+              <span>↕ 180°</span>
+            </button>
+            <button
+              type="button"
+              className={`${styles.orientationBtn} ${isMirrored ? styles.activeOrientationBtn : ''}`}
+              onClick={toggleMirror}
+              title="Alternar modo espejo horizontal"
+              aria-label="Alternar modo espejo horizontal"
+              aria-pressed={isMirrored}
+              disabled={isStandby}
+            >
+              <FlipHorizontal size={12} />
+            </button>
+            {isModified && (
+              <button
+                type="button"
+                className={styles.orientationBtn}
+                onClick={resetOrientation}
+                title="Restablecer giro y orientación a 0°"
+                aria-label="Restablecer giro y orientación a 0°"
+                disabled={isStandby}
+              >
+                <RotateCcw size={12} />
+              </button>
+            )}
+          </div>
 
           {/* Digital Zoom Selector */}
           <div className={styles.zoomControlGroup} title="Zoom digital interactivo">

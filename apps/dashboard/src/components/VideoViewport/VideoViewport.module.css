@@ -440,6 +440,71 @@
   box-shadow: 0 0 10px rgba(168, 85, 247, 0.25);
 }
 
+.orientationControlGroup {
+  display: flex;
+  align-items: center;
+  background: var(--bg-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+  backdrop-filter: blur(4px);
+}
+
+.orientationBtn {
+  padding: 4px 8px;
+  border-radius: calc(var(--radius-sm) - 2px);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all var(--transition-fast);
+}
+
+.orientationBtn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-surface-elevated);
+}
+
+.orientationBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.activeOrientationBtn {
+  background: var(--accent-cyan);
+  color: #05070a;
+  font-weight: 700;
+}
+
+.activeOrientationBtn:hover:not(:disabled) {
+  background: #33dcff;
+  color: #05070a;
+}
+
+.orientationBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--bg-overlay);
+  border: 1px solid var(--accent-cyan);
+  border-radius: var(--radius-sm);
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .movingIndicator {
     animation: none;
@@ -450,5 +515,6 @@
     animation: none;
   }
 }
+
 
 
