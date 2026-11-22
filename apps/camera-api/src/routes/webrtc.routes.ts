@@ -32,7 +32,7 @@ function resolveUpstreamSessionUrl(
   }
   const id = session?.sessionId ?? fallbackSessionId ?? '';
   const channel = session?.channel ?? fallbackChannel;
-  return `${gatewayUrl}/api/whep?src=camera_${channel}&id=${id}`;
+  return `${gatewayUrl}/api/webrtc?src=camera_${channel}&id=${id}`;
 }
 
 export function getActiveSessionCount(): number {
@@ -96,7 +96,7 @@ export const webrtcRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
 
       const channel = request.query.channel || 'main';
       const src = `camera_${channel}`;
-      const upstreamUrl = `${config.webrtcGatewayUrl}/api/whep?src=${src}`;
+      const upstreamUrl = `${config.webrtcGatewayUrl}/api/webrtc?src=${src}`;
 
       try {
         const upstreamRes = await fetch(upstreamUrl, {

@@ -4,14 +4,14 @@
   "private": true,
   "packageManager": "pnpm@10.26.0",
   "scripts": {
-    "dev": "nx run-many -t serve --parallel=2",
-    "serve": "nx run-many -t serve --parallel=2",
+    "dev": "nx run-many -t serve --parallel=3",
+    "serve": "nx run-many -t serve --parallel=3",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "go2rtc:download": "bash tools/scripts/get-go2rtc.sh",
-    "go2rtc:start": "./tools/go2rtc/go2rtc -c tools/go2rtc/go2rtc.yaml",
+    "go2rtc:start": "bash tools/scripts/start-go2rtc.sh",
     "test:python": "cd tools/python_cli && venv/bin/pytest tests/",
     "python:cli": "cd tools/python_cli && venv/bin/python3 main.py"
   },

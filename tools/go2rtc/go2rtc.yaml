@@ -9,6 +9,6 @@ webrtc:
 
 streams:
   camera_main:
-    - "rtsp://${CAMERA_USER:-admin}:${CAMERA_RTSP_PASS:-123456}@${CAMERA_IP:-192.168.1.77}:${CAMERA_RTSP_PORT:-554}/live/ch0"
+    - "rtsp://${CAMERA_USER}:${CAMERA_RTSP_PASS}@${CAMERA_IP}:${CAMERA_RTSP_PORT}/live/ch0"
   camera_sub:
-    - "rtsp://${CAMERA_USER:-admin}:${CAMERA_RTSP_PASS:-123456}@${CAMERA_IP:-192.168.1.77}:${CAMERA_RTSP_PORT:-554}/live/ch00_1"
+    - "rtsp://${CAMERA_USER}:${CAMERA_RTSP_PASS}@${CAMERA_IP}:${CAMERA_RTSP_PORT}/live/ch00_1"

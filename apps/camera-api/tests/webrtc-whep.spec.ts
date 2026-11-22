@@ -59,7 +59,7 @@ describe('WHEP WebRTC Signaling Endpoints', () => {
     // Mock upstream fetch to go2rtc
     const originalFetch = globalThis.fetch;
     const fetchSpy = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url.includes('/api/whep') && init?.method === 'POST') {
+      if (url.includes('/api/webrtc') && init?.method === 'POST') {
         return Promise.resolve(
           new Response(mockSdpAnswer, {
             status: 201,

@@ -1,0 +1,13 @@
+{
+  "name": "streaming-gateway",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "targets": {
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "bash tools/scripts/start-go2rtc.sh"
+      }
+    }
+  }
+}
