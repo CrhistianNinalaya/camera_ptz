@@ -2,7 +2,16 @@ import http from 'node:http';
 import { AppConfig, getOnvifPtzUrl, getOnvifDeviceUrl } from '../config';
 import { buildWSSecurityHeader } from './ws-security';
 import { SoapSerializer } from './soap-serializer';
-
+import {
+  OnvifCommand,
+  ContinuousMoveCommand,
+  StopCommand,
+  GetStatusCommand,
+  SendAuxiliaryCommand,
+  AuxiliaryCommandResult,
+  SystemRebootCommand,
+  SystemRebootResult,
+} from './commands';
 
 export class OnvifError extends Error {
   constructor(message: string, public readonly statusCode?: number, public readonly responseBody?: string) {
@@ -15,6 +24,15 @@ export class OnvifClient {
   private requestQueue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly config: AppConfig) {}
+
+  /**
+   * Dispatches an ONVIF command through the sequential queue and resolves its typed response.
+   */
+  public async execute<T>(command: OnvifCommand<T>): Promise<T> {
+    const endpoint = command.serviceType === 'device' ? getOnvifDeviceUrl() : getOnvifPtzUrl();
+    const rawXml = await this.soapRequest(endpoint, command.action, command.buildBody());
+    return command.parseResponse(rawXml);
+  }
 
   public async soapRequest(endpoint: string, action: string, bodyXml: string): Promise<string> {
     const execute = async () => {
@@ -90,111 +108,24 @@ export class OnvifClient {
     });
   }
 
-  public async continuousMove(x: number, y: number, timeout: string = 'PT4S'): Promise<string> {
-    const ptzEndpoint = getOnvifPtzUrl();
-    const action = 'http://www.onvif.org/ver20/ptz/wsdl/ContinuousMove';
-    const safeTimeout = /^[A-Z0-9.]+$/.test(timeout) ? timeout : 'PT4S';
-
-    const body = SoapSerializer.buildBody('tptz:ContinuousMove', {
-      'tptz:ProfileToken': this.config.profileToken,
-      'tptz:Velocity': {
-        'tt:PanTilt': {
-          '@_x': x.toFixed(2),
-          '@_y': y.toFixed(2),
-          '@_space': 'http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace',
-        },
-      },
-      'tt:Timeout': safeTimeout,
-    });
-
-    return this.soapRequest(ptzEndpoint, action, body);
+  // Convenience facade methods maintaining 100% backward compatibility
+  public continuousMove(x: number, y: number, timeout: string = 'PT4S'): Promise<string> {
+    return this.execute(new ContinuousMoveCommand(this.config.profileToken, x, y, timeout));
   }
 
-  public async stop(panTilt: boolean = true): Promise<string> {
-    const ptzEndpoint = getOnvifPtzUrl();
-    const action = 'http://www.onvif.org/ver20/ptz/wsdl/Stop';
-
-    const body = SoapSerializer.buildBody('tptz:Stop', {
-      'tptz:ProfileToken': this.config.profileToken,
-      'tptz:PanTilt': panTilt ? 'true' : 'false',
-    });
-
-    return this.soapRequest(ptzEndpoint, action, body);
+  public stop(panTilt: boolean = true): Promise<string> {
+    return this.execute(new StopCommand(this.config.profileToken, panTilt));
   }
 
-  public async getStatus(): Promise<string> {
-    const ptzEndpoint = getOnvifPtzUrl();
-    const action = 'http://www.onvif.org/ver20/ptz/wsdl/GetStatus';
-
-    const body = SoapSerializer.buildBody('tptz:GetStatus', {
-      'tptz:ProfileToken': this.config.profileToken,
-    });
-
-    return this.soapRequest(ptzEndpoint, action, body);
+  public getStatus(): Promise<string> {
+    return this.execute(new GetStatusCommand(this.config.profileToken));
   }
 
-  public async sendAuxiliaryCommand(command: string): Promise<{ confirmed: boolean; rawResponse: string }> {
-    const ptzEndpoint = getOnvifPtzUrl();
-    const action = 'http://www.onvif.org/ver20/ptz/wsdl/SendAuxiliaryCommand';
-
-    const body = SoapSerializer.buildBody('tptz:SendAuxiliaryCommand', {
-      'tptz:ProfileToken': this.config.profileToken,
-      'tptz:AuxiliaryData': command,
-    });
-
-    const response = await this.soapRequest(ptzEndpoint, action, body);
-
-    let confirmed = false;
-    try {
-      const parsed = SoapSerializer.parse<Record<string, unknown>>(response);
-      const envelope = (parsed?.['Envelope'] as Record<string, unknown>) || parsed;
-      const bodyNode = (envelope?.['Body'] as Record<string, unknown>) || parsed;
-      const respNode = (bodyNode?.['SendAuxiliaryCommandResponse'] as Record<string, unknown>) ||
-        (parsed?.['SendAuxiliaryCommandResponse'] as Record<string, unknown>);
-      const auxResp = respNode?.['AuxiliaryResponse'];
-      const text = SoapSerializer.extractNodeText(auxResp)?.trim();
-
-      if (text) {
-        confirmed = text.toLowerCase() !== 'false' && text !== '0';
-      }
-    } catch {
-      confirmed = false;
-    }
-
-    return {
-      confirmed,
-      rawResponse: response,
-    };
+  public sendAuxiliaryCommand(command: string): Promise<AuxiliaryCommandResult> {
+    return this.execute(new SendAuxiliaryCommand(this.config.profileToken, command));
   }
 
-  public async systemReboot(): Promise<{ success: boolean; message?: string; rawResponse: string }> {
-    const deviceEndpoint = getOnvifDeviceUrl();
-    const action = 'http://www.onvif.org/ver10/device/wsdl/SystemReboot';
-    const body = '<tds:SystemReboot/>';
-
-    const response = await this.soapRequest(deviceEndpoint, action, body);
-    let message: string | undefined;
-
-    try {
-      const parsed = SoapSerializer.parse<Record<string, unknown>>(response);
-      const envelope = (parsed?.['Envelope'] as Record<string, unknown>) || parsed;
-      const bodyNode = (envelope?.['Body'] as Record<string, unknown>) || parsed;
-      const respNode = (bodyNode?.['SystemRebootResponse'] as Record<string, unknown>) ||
-        (parsed?.['SystemRebootResponse'] as Record<string, unknown>);
-      const msgNode = respNode?.['Message'];
-
-      message = SoapSerializer.extractNodeText(msgNode);
-    } catch (err) {
-      if (err instanceof Error && err.message.startsWith('ONVIF SOAP Fault:')) {
-        throw new OnvifError(err.message, 200, response);
-      }
-      // Keep message undefined if parsing fails for non-fault reasons
-    }
-
-    return {
-      success: true,
-      message,
-      rawResponse: response,
-    };
+  public systemReboot(): Promise<SystemRebootResult> {
+    return this.execute(new SystemRebootCommand());
   }
 }
