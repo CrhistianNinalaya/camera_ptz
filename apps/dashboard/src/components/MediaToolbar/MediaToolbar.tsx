@@ -209,6 +209,7 @@ export function MediaToolbar({
         </button>
 
         <button
+          type="button"
           className={`${styles.actionBtn} ${isStandby ? styles.standbyActiveBtn : ''}`}
           onClick={onToggleStandby}
           title={isStandby ? 'Desactivar modo privacidad (Reanudar transmisión)' : 'Activar modo privacidad (Suspender transmisión)'}
