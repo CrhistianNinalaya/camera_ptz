@@ -14,8 +14,8 @@ export function transformScreenDeltaToVideoDelta(
   rotation: RotationAngle = 0,
   isMirrored = false
 ): { deltaX: number; deltaY: number } {
-  let mappedX = deltaX;
-  let mappedY = deltaY;
+  let mappedX: number;
+  let mappedY: number;
 
   switch (rotation) {
     case 90:
@@ -37,11 +37,10 @@ export function transformScreenDeltaToVideoDelta(
       break;
   }
 
-  if (isMirrored) {
-    mappedX = -mappedX;
-  }
-
-  return { deltaX: mappedX, deltaY: mappedY };
+  return {
+    deltaX: isMirrored ? -mappedX : mappedX,
+    deltaY: mappedY,
+  };
 }
 
 interface DigitalZoomState {
