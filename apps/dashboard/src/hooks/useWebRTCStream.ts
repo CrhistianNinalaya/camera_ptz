@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { StreamChannel, WebRTCConnectionState, StreamTelemetry } from '@camera/shared';
+
+export interface UseWebRTCStreamOptions {
+  channel: StreamChannel;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  isStandby?: boolean;
+  fallbackTimeoutMs?: number;
+}
+
+export interface UseWebRTCStreamResult {
+  connectionState: WebRTCConnectionState;
+  isFallback: boolean;
+  error: string | null;
+  retry: () => void;
+  telemetry: StreamTelemetry;
+}
+
+const DEFAULT_FALLBACK_TIMEOUT_MS = 4500;
+
+export function useWebRTCStream({
+  channel,
+  videoRef,
+  isStandby = false,
+  fallbackTimeoutMs = DEFAULT_FALLBACK_TIMEOUT_MS,
+}: UseWebRTCStreamOptions): UseWebRTCStreamResult {
+  const [connectionState, setConnectionState] = useState<WebRTCConnectionState>('idle');
+  const [isFallback, setIsFallback] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<StreamTelemetry>({});
+  const [retryTrigger, setRetryTrigger] = useState<number>(0);
+
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const sessionUrlRef = useRef<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const retry = useCallback(() => {
+    setIsFallback(false);
+    setError(null);
+    setConnectionState('connecting');
+    setRetryTrigger((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    if (isStandby) {
+      // Release any active WebRTC session on standby
+      if (sessionUrlRef.current) {
+        fetch(sessionUrlRef.current, { method: 'DELETE' }).catch(() => {});
+        sessionUrlRef.current = null;
+      }
+      if (pcRef.current) {
+        pcRef.current.close();
+        pcRef.current = null;
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+      setConnectionState('standby');
+      setIsFallback(false);
+      return;
+    }
+
+    let isMounted = true;
+    let trackReceived = false;
+    const abortCtrl = new AbortController();
+    abortControllerRef.current = abortCtrl;
+
+    setConnectionState('connecting');
+    setIsFallback(false);
+    setError(null);
+
+    // 4.5s fallback guard: switch to MJPEG if WebRTC media stream is blocked
+    const fallbackTimer = setTimeout(() => {
+      if (isMounted && !trackReceived) {
+        console.warn(`[useWebRTCStream] WebRTC media track timeout (${fallbackTimeoutMs}ms). Falling back to MJPEG.`);
+        setIsFallback(true);
+        setConnectionState('fallback');
+      }
+    }, fallbackTimeoutMs);
+
+    let statsInterval: NodeJS.Timeout | null = null;
+
+    const setupConnection = async () => {
+      try {
+        const pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+          ],
+        });
+        pcRef.current = pc;
+
+        pc.addTransceiver('video', { direction: 'recvonly' });
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+
+        pc.ontrack = (event) => {
+          if (!isMounted) return;
+          trackReceived = true;
+          clearTimeout(fallbackTimer);
+          if (videoRef.current && event.streams[0]) {
+            videoRef.current.srcObject = event.streams[0];
+          }
+          setConnectionState('connected');
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (!isMounted) return;
+          if (pc.connectionState === 'connected') {
+            setConnectionState('connected');
+          } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+            if (!trackReceived) {
+              setIsFallback(true);
+              setConnectionState('fallback');
+            }
+          }
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        // Wait for ICE gathering to complete or timeout to bundle host/srflx candidates
+        if (pc.iceGatheringState !== 'complete') {
+          await new Promise<void>((resolve) => {
+            const checkState = () => {
+              if (pc.iceGatheringState === 'complete') {
+                pc.removeEventListener('icegatheringstatechange', checkState);
+                resolve();
+              }
+            };
+            pc.addEventListener('icegatheringstatechange', checkState);
+            setTimeout(() => {
+              pc.removeEventListener('icegatheringstatechange', checkState);
+              resolve();
+            }, 1200);
+          });
+        }
+
+        if (!isMounted || !pc.localDescription) return;
+
+        const res = await fetch(`/api/webrtc/whep?channel=${channel}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/sdp',
+          },
+          body: pc.localDescription.sdp,
+          signal: abortCtrl.signal,
+        });
+
+        if (!res.ok) {
+          if (res.status === 503) {
+            setConnectionState('standby');
+            return;
+          }
+          throw new Error(`WHEP endpoint returned ${res.status}`);
+        }
+
+        const answerSdp = await res.text();
+        sessionUrlRef.current = res.headers.get('location');
+
+        if (!isMounted) return;
+
+        await pc.setRemoteDescription({
+          type: 'answer',
+          sdp: answerSdp,
+        });
+
+        // Periodic telemetry polling
+        statsInterval = setInterval(async () => {
+          if (!isMounted || !pcRef.current || pcRef.current.connectionState !== 'connected') {
+            return;
+          }
+          try {
+            const stats = await pcRef.current.getStats();
+            let rtt: number | undefined;
+            let jitter: number | undefined;
+            let fps: number | undefined;
+
+            stats.forEach((report) => {
+              if (report.type === 'candidate-pair' && report.currentRoundTripTime !== undefined) {
+                rtt = Math.round(report.currentRoundTripTime * 1000);
+              }
+              if (report.type === 'inbound-rtp' && report.kind === 'video') {
+                if (report.jitter !== undefined) {
+                  jitter = Math.round(report.jitter * 1000);
+                }
+                if (report.framesPerSecond !== undefined) {
+                  fps = Math.round(report.framesPerSecond);
+                }
+              }
+            });
+
+            setTelemetry({ rttMs: rtt, jitterMs: jitter, fps });
+          } catch {
+            // Stats polling error ignored
+          }
+        }, 3000);
+      } catch (err: unknown) {
+        if (!isMounted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        console.warn('[useWebRTCStream] Connection setup failed:', err);
+        setError(err instanceof Error ? err.message : String(err));
+        setIsFallback(true);
+        setConnectionState('fallback');
+      }
+    };
+
+    setupConnection();
+
+    return () => {
+      isMounted = false;
+      clearTimeout(fallbackTimer);
+      if (statsInterval) {
+        clearInterval(statsInterval);
+      }
+      abortCtrl.abort();
+
+      const currentSessionUrl = sessionUrlRef.current;
+      sessionUrlRef.current = null;
+      if (currentSessionUrl) {
+        fetch(currentSessionUrl, { method: 'DELETE' }).catch(() => {});
+      }
+
+      if (pcRef.current) {
+        pcRef.current.close();
+        pcRef.current = null;
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+    };
+  }, [channel, isStandby, fallbackTimeoutMs, retryTrigger, videoRef]);
+
+  return {
+    connectionState,
+    isFallback,
+    error,
+    retry,
+    telemetry,
+  };
+}
