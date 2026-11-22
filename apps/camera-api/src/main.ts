@@ -25,7 +25,7 @@ export async function buildApp() {
 
   // Register API routes
   await fastify.register(ptzRoutes(ptzService));
-  await fastify.register(streamRoutes);
+  await fastify.register(streamRoutes(ptzService));
 
   // Health check route
   fastify.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));

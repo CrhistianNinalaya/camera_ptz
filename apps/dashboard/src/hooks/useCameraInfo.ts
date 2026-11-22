@@ -7,7 +7,7 @@ export interface CameraApiInfo {
   capabilities: CameraCapabilities;
 }
 
-const POLL_INTERVAL_MS = 3500;
+const POLL_INTERVAL_MS = 8000;
 
 export function useCameraInfo() {
   const [info, setInfo] = useState<CameraApiInfo | null>(null);
@@ -16,6 +16,10 @@ export function useCameraInfo() {
   const isInitialRef = useRef<boolean>(true);
 
   const fetchInfo = useCallback(async () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      return;
+    }
+
     try {
       if (isInitialRef.current) {
         setLoading(true);
@@ -40,7 +44,18 @@ export function useCameraInfo() {
   useEffect(() => {
     fetchInfo();
     const interval = setInterval(fetchInfo, POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchInfo();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [fetchInfo]);
 
   const isOnline = Boolean(!error && info?.camera?.isOnline);

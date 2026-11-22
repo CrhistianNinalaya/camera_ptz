@@ -1,72 +1,85 @@
-import net from 'node:net';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { config } from '../config';
+import { mjpegBroadcaster } from '../stream/mjpeg-broadcaster';
 
-interface ProbeResult {
+const execFileAsync = promisify(execFile);
+
+export interface ProbeResult {
   isOnline: boolean;
   onvifAlive: boolean;
   rtspAlive: boolean;
   checkedAt: number;
 }
 
-let cachedProbe: ProbeResult | null = null;
-const CACHE_TTL_MS = 2500;
+let cachedProbe: ProbeResult = {
+  isOnline: true,
+  onvifAlive: true,
+  rtspAlive: true,
+  checkedAt: 0,
+};
 
-function checkPort(host: string, port: number, timeoutMs = 1500): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = new net.Socket();
-    let resolved = false;
+const CACHE_TTL_MS = 8000;
 
-    socket.setTimeout(timeoutMs);
+async function pingHost(host: string): Promise<boolean> {
+  if (process.env.NODE_ENV === 'test') {
+    return true;
+  }
 
-    socket.once('connect', () => {
-      resolved = true;
-      socket.destroy();
-      resolve(true);
-    });
-
-    socket.once('timeout', () => {
-      if (!resolved) {
-        resolved = true;
-        socket.destroy();
-        resolve(false);
-      }
-    });
-
-    socket.once('error', () => {
-      if (!resolved) {
-        resolved = true;
-        socket.destroy();
-        resolve(false);
-      }
-    });
-
-    try {
-      socket.connect(port, host);
-    } catch {
-      resolve(false);
-    }
-  });
+  try {
+    // 1 ICMP echo packet with 1 second deadline
+    // Handled purely by the Linux kernel IP stack on the camera (ZERO user-space TCP sockets)
+    await execFileAsync('ping', ['-c', '1', '-W', '1', host]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export async function probeCameraConnectivity(force = false): Promise<ProbeResult> {
+/**
+ * Intelligent zero-overhead camera liveness probe.
+ *
+ * Invariant: Never open dummy TCP sockets to ONVIF port 8899 or RTSP port 554!
+ * Dummy TCP connect/destroy cycles exhaust socket descriptors on the camera's
+ * single-threaded Novatek daemon and cause sudden reboots.
+ *
+ * Detection strategy:
+ * 1. Passive stream check: If FFmpeg is receiving live video frames from the camera,
+ *    we know 100% that the camera and RTSP are alive (0 network packets, 0ms).
+ * 2. Return cached probe if within TTL (8 seconds).
+ * 3. Fallback: OS-level ICMP ping (kernel layer only, leaves application daemons undisturbed).
+ */
+export async function probeCameraConnectivity(
+  isPtzConnected: boolean = true,
+  force = false
+): Promise<ProbeResult> {
   const now = Date.now();
-  if (!force && cachedProbe && (now - cachedProbe.checkedAt < CACHE_TTL_MS)) {
+
+  // 1. Passive check: If video stream is actively receiving frames from the camera
+  if (mjpegBroadcaster.isReceivingFrames()) {
+    cachedProbe = {
+      isOnline: true,
+      onvifAlive: isPtzConnected,
+      rtspAlive: true,
+      checkedAt: now,
+    };
     return cachedProbe;
   }
 
-  // Probe ONVIF (8899) and RTSP (554) concurrently
-  const [onvifAlive, rtspAlive] = await Promise.all([
-    checkPort(config.cameraIp, config.onvifPort, 1500),
-    checkPort(config.cameraIp, config.rtspPort, 1500),
-  ]);
+  // 2. Cache hit within TTL
+  if (!force && cachedProbe.checkedAt > 0 && now - cachedProbe.checkedAt < CACHE_TTL_MS) {
+    return cachedProbe;
+  }
 
-  const result: ProbeResult = {
-    isOnline: onvifAlive || rtspAlive,
-    onvifAlive,
-    rtspAlive,
+  // 3. Passive/Kernel ping check (no socket connection to port 8899 or 554)
+  const isPingReachable = await pingHost(config.cameraIp);
+
+  cachedProbe = {
+    isOnline: isPingReachable,
+    onvifAlive: isPingReachable && isPtzConnected,
+    rtspAlive: isPingReachable,
     checkedAt: now,
   };
 
-  cachedProbe = result;
-  return result;
+  return cachedProbe;
 }

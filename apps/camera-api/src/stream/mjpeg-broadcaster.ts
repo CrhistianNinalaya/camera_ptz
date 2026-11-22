@@ -14,6 +14,11 @@ export class MJPEGBroadcaster {
   private subscribers: Map<string, ClientSubscriber> = new Map();
   private buffer: Buffer = Buffer.alloc(0);
   private idleTimer: NodeJS.Timeout | null = null;
+  private lastFrameTimestamp: number = 0;
+
+  public isReceivingFrames(thresholdMs = 4500): boolean {
+    return Date.now() - this.lastFrameTimestamp < thresholdMs;
+  }
 
   public getActiveChannel(): StreamChannel {
     return this.activeChannel;
@@ -148,6 +153,7 @@ export class MJPEGBroadcaster {
   }
 
   private broadcastFrame(frame: Buffer): void {
+    this.lastFrameTimestamp = Date.now();
     const header = Buffer.from(
       `--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`
     );

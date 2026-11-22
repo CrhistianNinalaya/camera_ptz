@@ -7,9 +7,11 @@ import { captureSnapshot } from '../stream/snapshot-service';
 import { config } from '../config';
 
 import { probeCameraConnectivity } from '../onvif/probe';
+import { PTZService } from '../ptz/service';
 
-export const streamRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
-  // Live MJPEG Video Stream
+export const streamRoutes = (ptzService?: PTZService): FastifyPluginAsync => {
+  return async (fastify: FastifyInstance) => {
+    // Live MJPEG Video Stream
   fastify.get<{ Querystring: { channel?: StreamChannel } }>('/api/stream', (request, reply) => {
     const channel = request.query.channel;
     if (channel && (channel === 'main' || channel === 'sub')) {
@@ -65,7 +67,8 @@ export const streamRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   // Camera & Stream Metadata
   fastify.get('/api/info', async (request, reply) => {
     const activeChannel = mjpegBroadcaster.getActiveChannel();
-    const probe = await probeCameraConnectivity();
+    const isPtzConnected = ptzService ? ptzService.getStatus().connected : true;
+    const probe = await probeCameraConnectivity(isPtzConnected);
 
     return reply.send({
       camera: {
@@ -94,4 +97,5 @@ export const streamRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       },
     });
   });
+  };
 };
