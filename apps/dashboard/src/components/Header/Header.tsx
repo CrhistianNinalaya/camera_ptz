@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { DEFAULT_CAMERA_IP } from '@camera/shared';
 import styles from './Header.module.css';
 
 interface HeaderProps {
@@ -8,7 +9,7 @@ interface HeaderProps {
 }
 
 export function Header({
-  cameraIp = '192.168.1.77',
+  cameraIp = DEFAULT_CAMERA_IP,
   model = 'Jooan JA-A1A',
   isConnected = true,
 }: Readonly<HeaderProps>) {
@@ -27,7 +28,7 @@ export function Header({
   return (
     <header className={styles.header}>
       <div className={styles.branding}>
-        <svg className={styles.logoIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg className={styles.logoIcon} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="10" />
           <path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94" />
         </svg>

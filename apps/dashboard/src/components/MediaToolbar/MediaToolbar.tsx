@@ -176,7 +176,7 @@ export function MediaToolbar({
       <div className={styles.group}>
         <button
           className={styles.actionBtn}
-          onClick={handleSnapshot}
+          onClick={() => { void handleSnapshot(); }}
           disabled={isCapturing || isStandby}
           title={isStandby ? 'Snapshot no disponible en modo privacidad' : 'Descargar foto JPEG instantánea'}
         >
@@ -193,7 +193,7 @@ export function MediaToolbar({
 
         <button
           className={`${styles.actionBtn} ${lightActive ? styles.activeActionBtn : ''}`}
-          onClick={handleToggleLight}
+          onClick={() => { void handleToggleLight(); }}
           title="Enviar comando auxiliar de luz ONVIF"
         >
           {lightActive ? (

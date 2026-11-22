@@ -39,6 +39,7 @@ export async function captureSnapshot(
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- ffmpeg binary executed from system PATH
     const ffmpeg = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
     const timeout = setTimeout(() => {

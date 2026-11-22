@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { StreamChannel, Direction } from '@camera/shared';
+import { StreamChannel, Direction, DEFAULT_CAMERA_IP } from '@camera/shared';
 import { Header } from './components/Header/Header';
 import { VideoViewport } from './components/VideoViewport/VideoViewport';
 import { MediaToolbar } from './components/MediaToolbar/MediaToolbar';
@@ -94,7 +94,7 @@ export function App() {
     setIsTogglingStandby(true);
     const nextStandby = !isStandby;
     if (nextStandby) {
-      stop();
+      void stop();
     }
     try {
       const res = await fetch('/api/stream/standby', {
@@ -107,7 +107,7 @@ export function App() {
       }
       const data: { enabled?: boolean; isStandby?: boolean } = await res.json();
       setIsStandby(Boolean(data.enabled ?? data.isStandby ?? nextStandby));
-      refetchInfo();
+      void refetchInfo();
     } catch (err) {
       console.error('Failed to toggle standby mode:', err);
     } finally {
@@ -120,14 +120,16 @@ export function App() {
     if (isStandby) {
       return;
     }
-    move(dir);
+    void move(dir);
   }, [isStandby, move]);
 
   // Wire keyboard PTZ controls (WASD, Arrows, Space, 1/2/3)
   useKeyboardPTZ({
     enabled: isOnline && !isStandby,
     onMove: handleMove,
-    onStop: stop,
+    onStop: () => {
+      void stop();
+    },
     onSpeedChange: setSpeedMode,
   });
 
@@ -150,7 +152,7 @@ export function App() {
   return (
     <div className={styles.appContainer}>
       <Header
-        cameraIp={info?.camera?.ip || '192.168.1.77'}
+        cameraIp={info?.camera?.ip || DEFAULT_CAMERA_IP}
         model={info?.camera?.model || 'Jooan JA-A1A'}
         isConnected={isOnline}
       />
@@ -164,16 +166,16 @@ export function App() {
             activeDirection={activeDirection}
             speedMode={speedMode}
             isStandby={isStandby}
-            onToggleStandby={handleToggleStandby}
+            onToggleStandby={() => { void handleToggleStandby(); }}
             isTogglingStandby={isTogglingStandby}
             onFallbackChange={setIsFallback}
           />
           <MediaToolbar
             currentChannel={channel}
-            onChannelChange={handleChannelChange}
+            onChannelChange={(ch) => { void handleChannelChange(ch); }}
             onSendAuxiliary={sendAuxiliary}
             isStandby={isStandby}
-            onToggleStandby={handleToggleStandby}
+            onToggleStandby={() => { void handleToggleStandby(); }}
             isTogglingStandby={isTogglingStandby}
             isFallback={isFallback}
             isMuted={isMuted}
@@ -183,8 +185,8 @@ export function App() {
           />
           {!isOnline && !infoLoading && (
             <div className={styles.offlineAlert}>
-              <span>⚠️ La cámara no responde en {info?.camera?.ip || '192.168.1.77'} (puertos 8899 ONVIF / 554 RTSP).</span>
-              <button className={styles.reconnectBtn} onClick={refetchInfo}>
+              <span>⚠️ La cámara no responde en {info?.camera?.ip || DEFAULT_CAMERA_IP} (puertos 8899 ONVIF / 554 RTSP).</span>
+              <button className={styles.reconnectBtn} onClick={() => { void refetchInfo(); }}>
                 Reintentar
               </button>
             </div>
@@ -208,7 +210,7 @@ export function App() {
             activeDirection={activeDirection}
             speedMode={speedMode}
             onMove={handleMove}
-            onStop={stop}
+            onStop={() => { void stop(); }}
             onSpeedChange={setSpeedMode}
           />
 
@@ -216,7 +218,7 @@ export function App() {
             info={info}
             loading={infoLoading}
             error={infoError}
-            onRefresh={refetchInfo}
+            onRefresh={() => { void refetchInfo(); }}
           />
         </aside>
       </main>

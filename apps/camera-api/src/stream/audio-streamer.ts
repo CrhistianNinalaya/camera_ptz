@@ -27,6 +27,7 @@ export function streamAudio(res: ServerResponse, channel: 'main' | 'sub' = 'main
   ];
 
   console.log(`[AudioStreamer] Starting live audio stream from ${rtspUrl.replace(/:[^:@]+@/, ':***@')}`);
+  // eslint-disable-next-line sonarjs/no-os-command-from-path -- ffmpeg binary executed from system PATH
   const ffmpeg = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'] });
 
   ffmpeg.stdout?.pipe(res);

@@ -122,8 +122,12 @@ async function start() {
       process.exit(0);
     };
 
-    process.on('SIGINT', shutdown);
-    process.on('SIGTERM', shutdown);
+    process.on('SIGINT', () => {
+      void shutdown();
+    });
+    process.on('SIGTERM', () => {
+      void shutdown();
+    });
 
     await app.listen({ port: config.port, host: config.host });
 
@@ -150,6 +154,6 @@ async function start() {
 }
 
 if (process.env.NODE_ENV !== 'test') {
-  start();
+  void start();
 }
 

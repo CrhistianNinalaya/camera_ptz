@@ -89,13 +89,11 @@ export class PTZService {
 
     // Schedule auto-stop if duration > 0
     if (duration > 0) {
-      this.activeTimer = setTimeout(async () => {
+      this.activeTimer = setTimeout(() => {
         if (this.moveSequence === currentSeq) {
-          try {
-            await this.stop(true);
-          } catch (err) {
+          void this.stop(true).catch((err) => {
             console.error('[PTZService] Failed to auto-stop:', err);
-          }
+          });
         }
       }, Math.round(duration * 1000));
     }

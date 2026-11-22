@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { DEFAULT_CAMERA_IP } from '@camera/shared';
 import { PTZService } from '../src/ptz/service';
 import { OnvifClient } from '../src/onvif/client';
 import { AppConfig } from '../src/config';
@@ -8,7 +9,7 @@ describe('PTZService', () => {
   let ptzService: PTZService;
 
   const dummyConfig: AppConfig = {
-    cameraIp: '192.168.1.77',
+    cameraIp: DEFAULT_CAMERA_IP,
     onvifPort: 8899,
     rtspPort: 554,
     username: 'admin',

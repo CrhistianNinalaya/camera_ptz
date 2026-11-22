@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { FastifyInstance } from 'fastify';
+import { DEFAULT_CAMERA_IP } from '@camera/shared';
 import { buildApp } from '../src/main';
 import { mjpegBroadcaster } from '../src/stream/mjpeg-broadcaster';
 import { OnvifClient } from '../src/onvif/client';
@@ -161,7 +162,7 @@ describe('Remote Reboot & Privacy Standby Endpoints', () => {
   describe('OnvifClient.systemReboot() unit method', () => {
     it('should dispatch SOAP request to ONVIF device service and return success', async () => {
       const client = new OnvifClient({
-        cameraIp: '192.168.1.77',
+        cameraIp: DEFAULT_CAMERA_IP,
         onvifPort: 8899,
         rtspPort: 554,
         username: 'admin',
@@ -178,7 +179,7 @@ describe('Remote Reboot & Privacy Standby Endpoints', () => {
       expect(result.success).toBe(true);
       expect(result.rawResponse).toBe('<tds:SystemRebootResponse/>');
       expect(spy).toHaveBeenCalledWith(
-        'http://192.168.1.77:8899/onvif/device_service',
+        `http://${DEFAULT_CAMERA_IP}:8899/onvif/device_service`,
         'http://www.onvif.org/ver10/device/wsdl/SystemReboot',
         '<tds:SystemReboot/>'
       );

@@ -46,7 +46,10 @@ export class SoapSerializer {
       return SoapSerializer.extractNodeText(node[0]);
     }
     if (node && typeof node === 'object' && '#text' in (node as Record<string, unknown>)) {
-      return String((node as Record<string, unknown>)['#text']);
+      const textVal = (node as Record<string, unknown>)['#text'];
+      if (typeof textVal === 'string') return textVal;
+      if (typeof textVal === 'number' || typeof textVal === 'boolean') return String(textVal);
+      return undefined;
     }
     return undefined;
   }

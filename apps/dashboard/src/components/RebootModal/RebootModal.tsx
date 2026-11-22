@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Power, RotateCcw, AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
+import { getErrorMessage } from '@camera/shared';
 import styles from './RebootModal.module.css';
 
 export type RebootPhase = 'confirm' | 'rebooting' | 'polling' | 'success' | 'timeout' | 'error';
@@ -15,6 +16,11 @@ const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 60000;
 const AUTO_CLOSE_MS = 1500;
 const POLL_START_THRESHOLD_SECONDS = 10;
+
+function extractRebootSeconds(data: Record<string, unknown>): number {
+  const sec = data.estimatedSeconds ?? data.remainingSeconds;
+  return typeof sec === 'number' && sec > 0 ? sec : DEFAULT_REBOOT_SECONDS;
+}
 
 function trapFocus(e: KeyboardEvent, container: HTMLElement): void {
   const focusable = Array.from(
@@ -348,7 +354,9 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: Readonly<Reboo
     };
 
     void pollStep();
-    pollIntervalRef.current = setInterval(pollStep, POLL_INTERVAL_MS);
+    pollIntervalRef.current = setInterval(() => {
+      void pollStep();
+    }, POLL_INTERVAL_MS);
   }, [checkReconnection, handleRebootSuccess]);
 
   const startCountdown = useCallback(
@@ -394,33 +402,24 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: Readonly<Reboo
         signal: abortControllerRef.current.signal,
       });
 
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      const seconds = extractRebootSeconds(data);
+
       if (!res.ok) {
         if (res.status === 409) {
-          const data = await res.json().catch(() => ({}));
-          const cooldownSec = data.estimatedSeconds ?? data.remainingSeconds;
-          const seconds =
-            typeof cooldownSec === 'number' && cooldownSec > 0
-              ? cooldownSec
-              : DEFAULT_REBOOT_SECONDS;
           setCountdown(seconds);
           startCountdown(seconds);
           return;
         }
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || `Error al reiniciar cámara (HTTP ${res.status})`);
+        const message = typeof data.message === 'string' ? data.message : `Error al reiniciar cámara (HTTP ${res.status})`;
+        throw new Error(message);
       }
-
-      const data = await res.json().catch(() => ({}));
-      const seconds =
-        typeof data.estimatedSeconds === 'number' && data.estimatedSeconds > 0
-          ? data.estimatedSeconds
-          : DEFAULT_REBOOT_SECONDS;
 
       setCountdown(seconds);
       startCountdown(seconds);
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setErrorMessage(err instanceof Error ? err.message : String(err));
+      setErrorMessage(getErrorMessage(err, 'Error al reiniciar la cámara'));
       setPhase('error');
     }
   }, [clearAllTimers, startCountdown]);
@@ -512,7 +511,7 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: Readonly<Reboo
         </div>
 
         {phase === 'confirm' && (
-          <ConfirmPhaseView onConfirm={handleInitiateReboot} onClose={onClose} />
+          <ConfirmPhaseView onConfirm={() => { void handleInitiateReboot(); }} onClose={onClose} />
         )}
         {phase === 'rebooting' && (
           <RebootingPhaseView countdown={countdown} progress={progress} />
@@ -529,7 +528,7 @@ export function RebootModal({ isOpen, onClose, onRebootSuccess }: Readonly<Reboo
         {phase === 'error' && (
           <ErrorPhaseView
             errorMessage={errorMessage}
-            onRetry={handleInitiateReboot}
+            onRetry={() => { void handleInitiateReboot(); }}
             onClose={onClose}
           />
         )}

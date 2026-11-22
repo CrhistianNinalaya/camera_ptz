@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { CameraInfo, StreamChannelInfo, StreamChannel, CameraCapabilities } from '@camera/shared';
+import { CameraInfo, StreamChannelInfo, StreamChannel, CameraCapabilities, getErrorMessage } from '@camera/shared';
 
 export interface CameraApiInfo {
   camera: CameraInfo;
@@ -32,7 +32,7 @@ export function useCameraInfo() {
       setInfo(data);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(getErrorMessage(err, 'Error al obtener información'));
     } finally {
       if (isInitialRef.current) {
         isInitialRef.current = false;
@@ -42,12 +42,14 @@ export function useCameraInfo() {
   }, []);
 
   useEffect(() => {
-    fetchInfo();
-    const interval = setInterval(fetchInfo, POLL_INTERVAL_MS);
+    void fetchInfo();
+    const interval = setInterval(() => {
+      void fetchInfo();
+    }, POLL_INTERVAL_MS);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        fetchInfo();
+        void fetchInfo();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);

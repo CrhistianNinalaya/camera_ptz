@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Direction, SpeedMode, PTZMovePayload, SPEED_PRESETS } from '@camera/shared';
+import { Direction, SpeedMode, PTZMovePayload, SPEED_PRESETS, getErrorMessage } from '@camera/shared';
 
 export function usePTZCommand() {
   const [activeDirection, setActiveDirection] = useState<Direction | null>(null);
@@ -72,7 +72,7 @@ export function usePTZCommand() {
         // Ignored deliberate abortion for newer command
         return;
       }
-      setLastError(err instanceof Error ? err.message : String(err));
+      setLastError(getErrorMessage(err, 'Error en comando PTZ'));
     } finally {
       setIsExecuting(false);
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { StreamChannel, WebRTCConnectionState, StreamTelemetry } from '@camera/shared';
+import { StreamChannel, WebRTCConnectionState, StreamTelemetry, getErrorMessage } from '@camera/shared';
 
 export interface UseWebRTCStreamOptions {
   channel: StreamChannel;
@@ -17,6 +17,59 @@ export interface UseWebRTCStreamResult {
 }
 
 const DEFAULT_FALLBACK_TIMEOUT_MS = 4500;
+
+function extractWebRTCTelemetry(stats: RTCStatsReport): StreamTelemetry {
+  let rtt: number | undefined;
+  let jitter: number | undefined;
+  let fps: number | undefined;
+
+  stats.forEach((report) => {
+    if (report.type === 'candidate-pair' && report.currentRoundTripTime !== undefined) {
+      rtt = Math.round(report.currentRoundTripTime * 1000);
+    }
+    if (report.type === 'inbound-rtp' && report.kind === 'video') {
+      if (report.jitter !== undefined) {
+        jitter = Math.round(report.jitter * 1000);
+      }
+      if (report.framesPerSecond !== undefined) {
+        fps = Math.round(report.framesPerSecond);
+      }
+    }
+  });
+
+  return { rttMs: rtt, jitterMs: jitter, fps };
+}
+
+async function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
+  if (pc.iceGatheringState === 'complete') {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    const checkState = () => {
+      if (pc.iceGatheringState === 'complete') {
+        pc.removeEventListener('icegatheringstatechange', checkState);
+        resolve();
+      }
+    };
+    pc.addEventListener('icegatheringstatechange', checkState);
+    setTimeout(() => {
+      pc.removeEventListener('icegatheringstatechange', checkState);
+      resolve();
+    }, 1200);
+  });
+}
+
+async function pollTelemetry(
+  pc: RTCPeerConnection,
+  onUpdate: (telemetry: StreamTelemetry) => void
+): Promise<void> {
+  try {
+    const stats = await pc.getStats();
+    onUpdate(extractWebRTCTelemetry(stats));
+  } catch {
+    // Stats polling error ignored
+  }
+}
 
 export function useWebRTCStream({
   channel,
@@ -144,21 +197,7 @@ export function useWebRTCStream({
         await pc.setLocalDescription(offer);
 
         // Wait for ICE gathering to complete or timeout to bundle host/srflx candidates
-        if (pc.iceGatheringState !== 'complete') {
-          await new Promise<void>((resolve) => {
-            const checkState = () => {
-              if (pc.iceGatheringState === 'complete') {
-                pc.removeEventListener('icegatheringstatechange', checkState);
-                resolve();
-              }
-            };
-            pc.addEventListener('icegatheringstatechange', checkState);
-            setTimeout(() => {
-              pc.removeEventListener('icegatheringstatechange', checkState);
-              resolve();
-            }, 1200);
-          });
-        }
+        await waitForIceGathering(pc);
 
         if (!isMounted || !pc.localDescription) return;
 
@@ -198,47 +237,24 @@ export function useWebRTCStream({
         });
 
         // Periodic telemetry polling
-        statsInterval = setInterval(async () => {
+        statsInterval = setInterval(() => {
           if (!isMounted || !pcRef.current || pcRef.current.connectionState !== 'connected') {
             return;
           }
-          try {
-            const stats = await pcRef.current.getStats();
-            let rtt: number | undefined;
-            let jitter: number | undefined;
-            let fps: number | undefined;
-
-            stats.forEach((report) => {
-              if (report.type === 'candidate-pair' && report.currentRoundTripTime !== undefined) {
-                rtt = Math.round(report.currentRoundTripTime * 1000);
-              }
-              if (report.type === 'inbound-rtp' && report.kind === 'video') {
-                if (report.jitter !== undefined) {
-                  jitter = Math.round(report.jitter * 1000);
-                }
-                if (report.framesPerSecond !== undefined) {
-                  fps = Math.round(report.framesPerSecond);
-                }
-              }
-            });
-
-            setTelemetry({ rttMs: rtt, jitterMs: jitter, fps });
-          } catch {
-            // Stats polling error ignored
-          }
+          void pollTelemetry(pcRef.current, setTelemetry);
         }, 3000);
       } catch (err: unknown) {
         if (!isMounted || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
         console.warn('[useWebRTCStream] Connection setup failed:', err);
-        setError(err instanceof Error ? err.message : String(err));
+        setError(getErrorMessage(err, 'Error al establecer conexión WebRTC'));
         setIsFallback(true);
         setConnectionState('fallback');
       }
     };
 
-    setupConnection();
+    void setupConnection();
 
     return () => {
       isMounted = false;

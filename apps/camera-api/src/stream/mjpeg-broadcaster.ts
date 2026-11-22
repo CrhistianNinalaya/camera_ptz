@@ -168,6 +168,7 @@ export class MJPEGBroadcaster {
       '-',
     ];
 
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- ffmpeg binary executed from system PATH
     this.ffmpegProcess = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'] });
     this.buffer = Buffer.alloc(0);
 

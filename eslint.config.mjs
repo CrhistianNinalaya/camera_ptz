@@ -115,6 +115,7 @@ export default defineConfig([
     files: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
       'sonarjs/no-floating-point-equality': 'off',
+      'sonarjs/no-clear-text-protocols': 'off',
     },
   },
   {

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 // Load .env from monorepo root or local directory
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
 export interface AppConfig {
   cameraIp: string;
@@ -17,17 +18,34 @@ export interface AppConfig {
   webrtcGatewayUrl: string;
 }
 
+function requireEnv(key: string): string {
+  const value = process.env[key];
+  if (!value || value.trim() === '') {
+    throw new Error(`[Config Error] Missing required environment variable: ${key}`);
+  }
+  return value;
+}
+
+function requireIntEnv(key: string): number {
+  const value = requireEnv(key);
+  const parsed = parseInt(value, 10);
+  if (Number.isNaN(parsed)) {
+    throw new Error(`[Config Error] Environment variable ${key} must be an integer, received: "${value}"`);
+  }
+  return parsed;
+}
+
 export const config: AppConfig = {
-  cameraIp: process.env.CAMERA_IP || '192.168.1.77',
-  onvifPort: parseInt(process.env.CAMERA_ONVIF_PORT || '8899', 10),
-  rtspPort: parseInt(process.env.CAMERA_RTSP_PORT || '554', 10),
-  username: process.env.CAMERA_USER || 'admin',
-  password: process.env.CAMERA_PASS || 'admin123',
-  rtspPassword: process.env.CAMERA_RTSP_PASS || '123456',
-  profileToken: process.env.PTZ_PROFILE_TOKEN || 'profile_0',
-  port: parseInt(process.env.PORT || process.env.WEB_PORT || '8000', 10),
-  host: process.env.HOST || process.env.WEB_HOST || '0.0.0.0',
-  webrtcGatewayUrl: process.env.GO2RTC_URL || 'http://127.0.0.1:1984',
+  cameraIp: requireEnv('CAMERA_IP'),
+  onvifPort: requireIntEnv('CAMERA_ONVIF_PORT'),
+  rtspPort: requireIntEnv('CAMERA_RTSP_PORT'),
+  username: requireEnv('CAMERA_USER'),
+  password: requireEnv('CAMERA_PASS'),
+  rtspPassword: requireEnv('CAMERA_RTSP_PASS'),
+  profileToken: requireEnv('PTZ_PROFILE_TOKEN'),
+  port: requireIntEnv('PORT'),
+  host: requireEnv('HOST'),
+  webrtcGatewayUrl: requireEnv('GO2RTC_URL'),
 };
 
 export function getOnvifPtzUrl(): string {
