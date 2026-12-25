@@ -1,8 +1,8 @@
 # Camera PTZ Fullstack Suite (Nx Monorepo)
 
-Suite profesional de control PTZ, visualización de video de baja latencia y monitoreo en tiempo real para cámaras IP de seguridad (Jooan JA-A1A / SoC Novatek NVT y dispositivos compatibles con ONVIF Profile S).
+Proyecto personal (hobby) para controlar cámaras IP mediante PTZ, visualizar video de baja latencia y monitorear el dispositivo en red local. Desarrollado y probado con una cámara **Jooan A2R-U** (identificada internamente vía ONVIF como modelo `JA-A1A` sobre SoC **Novatek NVT**, firmware `05.02.31.72`), y compatible con dispositivos **ONVIF Profile S**.
 
-El proyecto está construido como un **Monorepo en Nx** con **TypeScript Fullstack** y un cliente de rescate en Python:
+El proyecto nació como una herramienta de consola en Python y evolucionó hacia un **monorepo en Nx** con **TypeScript Fullstack**, conservando la CLI original:
 * **Frontend Web:** React 19 + Vite + CSS Modules nativos (cero dependencias de CSS externas, cero librerías externas de red; Web APIs nativas).
 * **Backend de Streaming y Control:** Node.js + TypeScript con Fastify, puente FFmpeg multiplexado 1-a-N para video MJPEG y audio ambiental MP3, y cliente SOAP ONVIF con WS-Security nativo (`node:crypto`).
 * **Contratos Compartidos:** Librería `@camera/shared` con contratos DTO, enums y tipos unificados entre cliente y servidor.
@@ -48,7 +48,7 @@ camera_ptz/
 ### Requisitos Previos
 - **Sistema Operativo:** Linux (Ubuntu, Debian, Fedora, Arch) o macOS
 - **Node.js:** v20 o superior
-- **Gestor de Paquetes:** `pnpm` (v9 o superior)
+- **Gestor de Paquetes:** `pnpm` 10 (`packageManager` fijado en `10.26.0`)
 - **FFmpeg:** Instalado en el sistema (`sudo apt install ffmpeg` o equivalente)
 - **Python:** 3.10+ (opcional, solo necesario para las herramientas de consola en `tools/python_cli`)
 - Cámara IP conectada a la misma red local (ej. `192.168.1.77`)
@@ -61,21 +61,13 @@ camera_ptz/
    ```
 
 2. **Configurar variables de entorno (`.env`):**
-   Copia las plantillas `.env.example` en la raíz y en el backend:
+   Copia las plantillas de configuración en la raíz y para la CLI de Python:
    ```bash
-   cp apps/camera-api/.env.example apps/camera-api/.env
-   cp .env.example tools/python_cli/.env
+   cp .env.example .env
+   cp tools/python_cli/.env.example tools/python_cli/.env
    ```
 
-   Edita los archivos con las credenciales y la IP de tu cámara:
-   ```env
-   CAMERA_IP=192.168.1.77
-   CAMERA_ONVIF_PORT=8899
-   CAMERA_RTSP_PORT=554
-   CAMERA_USER=admin
-   CAMERA_PASS=admin123
-   CAMERA_RTSP_PASS=123456
-   ```
+   Edita ambos archivos con la IP, puertos y credenciales de tu cámara (`CAMERA_IP`, `CAMERA_ONVIF_PORT`, `CAMERA_RTSP_PORT`, `CAMERA_USER`, `CAMERA_PASS`, `CAMERA_RTSP_PASS`).
 
 ---
 
@@ -130,16 +122,16 @@ http://localhost:3000   (o http://<IP_DE_TU_PC>:3000 desde un móvil o tablet)
 
 ---
 
-## 🌐 Acceso Remoto Seguro (Cloudflare Tunnel)
+## 🌐 Acceso Remoto (Cloudflare Tunnel)
 
-Puedes acceder al dashboard de control desde fuera de tu hogar o desde tu teléfono móvil sin necesidad de abrir puertos en tu router ni exponer tu IP pública:
+Puedes probar el dashboard desde fuera de tu red local o desde el móvil sin abrir puertos en el router mediante un túnel rápido de Cloudflare:
 
 ```bash
-# Iniciar el túnel rápido seguro hacia el Frontend
+# Iniciar el túnel rápido hacia el Frontend
 cloudflared tunnel --url http://localhost:3000
 ```
 
-Cloudflare generará un enlace HTTPS seguro temporal (ej. `https://xxxx.trycloudflare.com`) conectado mediante un túnel saliente QUIC/HTTP3 con protección anti-DDoS. El backend y Vite ya cuentan con soporte preconfigurado para orígenes de túnel.
+Cloudflare genera una URL HTTPS temporal (`https://xxxx.trycloudflare.com`). Ten en cuenta que un túnel rápido no incluye autenticación por sí solo (cualquiera con el enlace podría acceder al panel), por lo que para un uso continuo conviene protegerlo con Cloudflare Access o autenticación adicional.
 
 ---
 
